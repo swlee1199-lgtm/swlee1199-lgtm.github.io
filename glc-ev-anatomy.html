@@ -212,11 +212,37 @@ h1{font-family:var(--serif-ko);font-weight:500;font-size:clamp(28px,7.6vw,40px);
 #leader{position:absolute;inset:0;z-index:15;pointer-events:none;width:100%;height:100%;display:none}
 .boot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;pointer-events:none;font-size:10.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--text-muted);transition:opacity 1s var(--ease);white-space:nowrap}
 .boot.hide{opacity:0}
-.rv{opacity:0;transform:translateY(8px);transition:opacity 1.2s var(--ease),transform 1.2s var(--ease)}
-.app.ready .rv{opacity:1;transform:none}
+.rv{opacity:0;transform:translateY(30px);filter:blur(8px);transition:opacity .8s var(--ease),transform .8s var(--ease),filter .8s var(--ease)}
+.app.ready .rv{opacity:1;transform:none;filter:none}
 .app.ready .rv.d1{transition-delay:.12s}.app.ready .rv.d2{transition-delay:.24s}
-.app.ready .rv.d3{transition-delay:.4s}.app.ready .rv.d4{transition-delay:.56s}
-.app.ready .rv.d5{transition-delay:.72s}
+.app.ready .rv.d3{transition-delay:.36s}.app.ready .rv.d4{transition-delay:.48s}
+.app.ready .rv.d5{transition-delay:.6s}
+
+/* =========================================================
+   INTRO FX — 로딩 · 파티클 타이틀 · 스크램블 · 타이핑 · 스캔 라인
+   ========================================================= */
+#loader{position:fixed;inset:0;z-index:95;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform 1s cubic-bezier(.77,0,.175,1)}
+#loader.up{transform:translateY(-100%)}
+#loader p{font:400 11px/1 var(--sans);letter-spacing:.35em;text-transform:uppercase;color:var(--text-muted);margin:0;font-variant-numeric:tabular-nums}
+#loader .lbar{width:320px;max-width:70vw;height:1px;background:#2b2b2b;margin-top:22px;position:relative}
+#loader .lbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#fff}
+#ptx{position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none;display:none}
+body.driving #ptx{display:none !important}
+#topbar{opacity:0;transition:opacity .5s var(--ease)}
+#topbar.in{opacity:1}
+.sec-label,.brand,.model{font-variant-numeric:tabular-nums;display:inline-block}
+.h1-main{display:inline-block;opacity:0;transition:opacity .6s var(--ease)}
+.h1-main.in{opacity:1}
+.h1-en{min-height:1.2em}
+.h1-en::after{content:'';display:inline-block;width:1px;height:1em;background:var(--text);margin-left:3px;vertical-align:-2px;opacity:0;transition:opacity .6s var(--ease)}
+.h1-en.typing::after{opacity:1;animation:caret 1s steps(2) infinite}
+.h1-en.typed::after{opacity:0;animation:none}
+@keyframes caret{50%{opacity:0}}
+.stat .v{position:relative;overflow:hidden}
+.stat .scan{position:absolute;left:-4%;right:-4%;top:0;height:1px;background:#fff;opacity:0;pointer-events:none}
+.stat.done .scan{animation:kscan .9s var(--ease)}
+@keyframes kscan{0%{top:0;opacity:1}100%{top:100%;opacity:.2}}
+.boot{display:none}
 
 /* =========================================================
    4. DESKTOP / LANDSCAPE — 16:9 slide (1280×720 base)
@@ -426,17 +452,18 @@ body.touch .m-only{display:inline-flex;align-items:center}
 <body>
 <div id="sa"></div>
 <div class="grain" aria-hidden="true"></div>
+<div id="loader" role="status"><p id="lt">Preparing studio… 0%</p><div class="lbar"><i id="lb"></i></div></div>
 
 <main class="app" id="app">
   <div class="spot" aria-hidden="true"></div>
   <div id="stage" aria-label="3D 차량 뷰어: 드래그로 회전, 부품을 눌러 분해"></div>
 
   <header class="ui">
-    <div class="topbar rv">
+    <div class="topbar" id="topbar">
       <span class="sec-label">03 / EV 해부 · 벤치마킹 04</span>
       <span class="brand">MK Recruit Academy</span>
     </div>
-    <h1 class="rv d1">일렉트릭 GLC<span class="h1-en">Inside the electric architecture.</span></h1>
+    <h1 aria-label="일렉트릭 GLC — Inside the electric architecture."><span class="h1-main" id="h1Main">일렉트릭 GLC</span><span class="h1-en" id="h1En" data-text="Inside the electric architecture." aria-hidden="true"></span></h1>
     <p class="subtitle rv d2"><span class="model">GLC 300 4MATIC</span><span class="amg">AMG LINE+</span><span>MB.EA 첫 적용 전기 SUV — <b>탭해서 하나씩 뜯어보기</b></span></p>
   </header>
 
@@ -717,7 +744,7 @@ const statsEl = $('#stats');
 MODEL.stats.forEach((s) => {
   const d = document.createElement('div');
   d.className = 'stat';
-  d.innerHTML = `<span class="v"><span class="num" data-to="${s.value}">0</span><small>${s.unit}</small></span><span class="l">${s.label}</span>`;
+  d.innerHTML = `<span class="v"><span class="num" data-to="${s.value}">0</span><small>${s.unit}</small><i class="scan"></i></span><span class="l">${s.label}</span>`;
   statsEl.appendChild(d);
 });
 
@@ -1451,6 +1478,7 @@ const TT = { rings: [] };
   const rs = LOW_POWER ? 0.35 : 0.6;
   TT.mirror = new Reflector(new THREE.CircleGeometry(12, 64), { textureWidth: Math.round(innerWidth * rs * PR_SHOW), textureHeight: Math.round(innerHeight * rs * PR_SHOW), color: 0x8a8a8a, clipBias: 0.003 });
   TT.mirror.rotation.x = -Math.PI / 2; TT.mirror.position.y = -0.001; turntable.add(TT.mirror);
+  TT.mirror.visible = false;   // 인트로 스캔(클리핑) 동안엔 반사 끔 → 스캔 완료 후 켬
   const fade = canvasTex(512, 512, (x) => {
     const gr = x.createRadialGradient(256, 256, 0, 256, 256, 256);
     gr.addColorStop(0, 'rgba(0,0,0,.80)'); gr.addColorStop(.32, 'rgba(0,0,0,.88)'); gr.addColorStop(.62, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
@@ -1492,6 +1520,7 @@ const scanRing = new THREE.Group(); scene.add(scanRing);
   const plane = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(pg), new THREE.LineBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.9 }));
   scanRing.add(plane, edge); scanRing.userData.mats = [plane.material, edge.material];
+  scanRing.visible = false;   // 3D 인트로 시작 시 표시
 }
 // X-RAY 라이트 스윕: 아주 느린 빛줄기가 앞→뒤로 한 번씩 훑고 지나감
 const sweep = new THREE.Group(); scene.add(sweep);
@@ -1581,6 +1610,7 @@ function onResize() {
   renderer.setSize(w, h, false);
   if (composer) { composer.setSize(w, h); updateFXAA(); }
   appEl.style.setProperty('--navH', (navEl.offsetHeight + 8) + 'px');
+  if (typeof PTX !== 'undefined') PTX.onResize();
   if (D.active) { driveResize(); return; }
   camera.aspect = w / h;
   camera.fov = isDesk ? 28 : 32;
@@ -3211,6 +3241,7 @@ async function enterDrive() {
   window.scrollTo(0, 0);
   if (sel != null) deselect();
   if (colorOpen) closeColor(true);
+  if (!REDUCED && SEQ.done) await PTX.scatter();   // 타이틀이 입자로 흩뿌려지며 사라진 뒤 도어 전환
   initAudio();
   controls.enabled = false; controls.autoRotate = false; clearTimeout(idleTimer);
   setHover(null); tipEl.classList.remove('show');
@@ -3272,6 +3303,7 @@ async function exitDrive() {
   camera.lookAt(controls.target);
   await nextFrame();
   blackout(false);
+  PTX.reassemble();   // 쇼룸 복귀: 타이틀이 다시 입자로 모여 등장
   const home = HOME_TARGET.clone().add(DEFAULT_DIR.clone().multiplyScalar(fitDistance(CAR_RX(), CAR_RY, baseRect())));
   const r = baseRect();
   const tl = gsap.timeline({ onComplete: () => { controls.enabled = true; TR.busy = false; retarget(true); scheduleAutoRotate(); } });
@@ -3347,6 +3379,137 @@ function updateLeader() {
   leaderEnd.setAttribute('cx', ax); leaderEnd.setAttribute('cy', ay);
   leaderG.setAttribute('opacity', selT > 0.5 ? '1' : String(selT * 2));
 }
+/* =========================================================
+   16.5 INTRO FX — 파티클 타이틀 (화면 밖에서 흩뿌려져 날아와 모임)
+   ========================================================= */
+const PTX = (() => {
+  const cv = document.createElement('canvas'); cv.id = 'ptx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const cx = cv.getContext('2d');
+  let W = 0, H = 0, parts = [], dust = [], targets = [], mode = 'idle', alpha = 0, alphaT = 0, dA = 0, dT = 0, run = false, dustTO = 0;
+  const mouse = { x: -9999, y: -9999 };
+  addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') mouse.x = mouse.y = -9999; }, { passive: true });
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, COARSE ? 1.5 : 2);
+    W = innerWidth; H = innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // 실제 h1과 같은 폰트·크기·위치로 오프스크린에 그려 alpha > 140 픽셀을 목표 좌표로 샘플링
+  function sample() {
+    const el = $('#h1Main'), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    const fs = parseFloat(cs.fontSize), pad = Math.ceil(fs * 0.5);
+    const ow = Math.max(1, Math.ceil(r.width + pad * 2)), oh = Math.max(1, Math.ceil(r.height + pad * 2));
+    const o = document.createElement('canvas'); o.width = ow; o.height = oh;
+    const g = o.getContext('2d', { willReadFrequently: true });
+    g.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`; if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing;
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(el.textContent, pad, oh / 2);
+    const d = g.getImageData(0, 0, ow, oh).data, cap = (COARSE || !isDesk) ? 1200 : 2600;
+    let step = Math.max(2, Math.round(fs / 16)), pts;   // 타이틀 크기에 맞춘 격자 간격 (상한 넘으면 1px씩 넓힘)
+    for (;;) {
+      pts = [];
+      for (let y = 0; y < oh; y += step) for (let x = 0; x < ow; x += step) if (d[(y * ow + x) * 4 + 3] > 140) pts.push([r.left - pad + x, r.top + r.height / 2 - oh / 2 + y]);
+      if (pts.length <= cap) break; step++;
+    }
+    return { pts, step };
+  }
+  const spawnDust = () => { const t = targets[(Math.random() * targets.length) | 0] || [W / 2, H / 3]; return { x: t[0] + (Math.random() - 0.5) * 20, y: t[1] + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 0.6, vy: -Math.random() * 0.6 - 0.1, life: 0, max: 80 + Math.random() * 120 }; };
+  function start() { run = true; cv.style.display = 'block'; }
+  function assemble() {
+    resize();
+    const s = sample(); targets = s.pts;
+    const sz = Math.max(1.4, s.step * 0.85);
+    parts = targets.map(([tx, ty]) => {
+      const side = (Math.random() * 4) | 0;
+      return { x: side === 0 ? -60 : side === 1 ? W + 60 : Math.random() * W, y: side === 2 ? -60 : side === 3 ? H + 60 : Math.random() * H,
+        tx, ty, vx: 0, vy: 0, a: 0.6 + Math.random() * 0.4, r: Math.random() < 0.18 ? sz * 1.28 : sz, c: Math.random() < 0.3 ? '#ffffff' : '#d9dcde' };
+    });
+    dust = Array.from({ length: 70 }, spawnDust);
+    mode = 'assemble'; alpha = alphaT = 1; dA = dT = 1; clearTimeout(dustTO); start();
+  }
+  // 파티클 → DOM 타이틀로 교체 (캔버스 0.6s 페이드아웃, 먼지는 2초 더 남김)
+  function handoff() { alphaT = 0; clearTimeout(dustTO); dustTO = setTimeout(() => (dT = 0), 2000); }
+  function cancel() { alpha = alphaT = 0; dA = dT = 0; parts = []; dust = []; run = false; cx.clearRect(0, 0, W, H); cv.style.display = 'none'; }
+  // 시승 진입: 타이틀을 입자로 바꿔 랜덤 방향(속도 8~30)으로 0.6s 동안 흩뿌림
+  function scatter() {
+    return new Promise((res) => {
+      resize();
+      const el = $('#h1Main'), s = sample(); targets = s.pts;
+      const sz = Math.max(1.4, s.step * 0.85);
+      parts = targets.map(([tx, ty]) => { const a = Math.random() * 6.283, v = 8 + Math.random() * 22; return { x: tx, y: ty, tx, ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: 0.6 + Math.random() * 0.4, r: Math.random() < 0.18 ? sz * 1.28 : sz, c: Math.random() < 0.3 ? '#ffffff' : '#d9dcde' }; });
+      el.style.transition = 'none'; el.classList.remove('in'); void el.offsetWidth; el.style.transition = '';
+      dust = []; mode = 'scatter'; alpha = 1; alphaT = 0; dA = dT = 0; start();
+      setTimeout(res, 650);
+    });
+  }
+  function reassemble() {
+    const el = $('#h1Main');
+    if (REDUCED) { el.classList.add('in'); return; }
+    el.classList.remove('in'); assemble();
+    setTimeout(() => { handoff(); el.classList.add('in'); }, 1500);
+  }
+  function onResize() {
+    if (!run) return;
+    resize();
+    if (mode === 'assemble' && alphaT > 0) { const nt = sample().pts; if (nt.length) { targets = nt; parts.forEach((p, i) => { const t = nt[i % nt.length]; p.tx = t[0]; p.ty = t[1]; }); } }
+  }
+  function update(dt) {
+    if (!run) return;
+    alpha += (alphaT - alpha) * Math.min(1, dt * 5);
+    dA += (dT - dA) * Math.min(1, dt * 2);
+    cx.clearRect(0, 0, W, H);
+    const n = Math.max(1, Math.min(3, Math.round(dt * 60)));
+    if (alpha > 0.01) {
+      for (const p of parts) {
+        for (let k = 0; k < n; k++) {
+          if (mode === 'assemble') {
+            const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+            if (d2 < 8100) { const d = Math.sqrt(d2) || 1, f = (90 - d) / 90 * 3.2; p.vx += dx / d * f; p.vy += dy / d * f; }
+            p.vx = p.vx * 0.86 + (p.tx - p.x) * 0.028; p.vy = p.vy * 0.86 + (p.ty - p.y) * 0.028;
+          } else { p.vx *= 0.95; p.vy *= 0.95; }
+          p.x += p.vx; p.y += p.vy;
+        }
+        cx.globalAlpha = Math.min(1, p.a + 0.25) * alpha; cx.fillStyle = p.c; cx.fillRect(p.x - p.r / 2, p.y - p.r / 2, p.r, p.r);
+      }
+    }
+    if (dA > 0.01) {
+      cx.fillStyle = '#c8c8c8';
+      for (let i = 0; i < dust.length; i++) {
+        const q = dust[i]; q.x += q.vx * n; q.y += q.vy * n; q.life += n;
+        if (q.life > q.max) { dust[i] = spawnDust(); continue; }
+        cx.globalAlpha = dA * 0.6 * Math.sin(q.life / q.max * Math.PI); cx.fillRect(q.x, q.y, 1.3, 1.3);
+      }
+    }
+    cx.globalAlpha = 1;
+    if (alphaT === 0 && alpha < 0.01 && dT === 0 && dA < 0.01) { run = false; parts = []; dust = []; cx.clearRect(0, 0, W, H); cv.style.display = 'none'; }
+  }
+  return { assemble, handoff, cancel, scatter, reassemble, onResize, update };
+})();
+
+// 라벨 스크램블 (영문·숫자 랜덤 글자 → 앞에서부터 원래 글자로 확정, 800ms 선형, 1회)
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&';
+function scrambleEl(el, dur = 800) {
+  if (!el || REDUCED) return;
+  const nodes = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let nd;
+  while ((nd = w.nextNode())) nodes.push({ n: nd, o: nd.nodeValue });
+  const total = nodes.reduce((a, b) => a + b.o.length, 0), t0 = performance.now();
+  el.style.minWidth = el.offsetWidth + 'px';
+  const tick = (t) => {
+    const p = Math.min(1, (t - t0) / dur); let idx = 0;
+    nodes.forEach((o) => { let s = ''; for (const ch of o.o) { s += ch === ' ' || idx < p * total ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0]; idx++; } o.n.nodeValue = s; });
+    if (p < 1) requestAnimationFrame(tick); else { nodes.forEach((o) => (o.n.nodeValue = o.o)); el.style.minWidth = ''; }
+  };
+  requestAnimationFrame(tick);
+}
+// 서브카피 타이핑 (50ms/글자, 커서 1s 깜빡임 → 완료 후 0.6s 페이드아웃)
+let typeTO = 0;
+function typeIt(el) {
+  const txt = el.dataset.text; clearTimeout(typeTO);
+  if (REDUCED) { el.textContent = txt; el.classList.add('typed'); return; }
+  el.textContent = ''; el.classList.add('typing'); el.classList.remove('typed');
+  let i = 0; const step = () => { el.textContent = txt.slice(0, ++i); if (i < txt.length) typeTO = setTimeout(step, 50); else { el.classList.remove('typing'); el.classList.add('typed'); } };
+  typeTO = setTimeout(step, 50);
+}
+function finishType(el) { clearTimeout(typeTO); el.textContent = el.dataset.text; el.classList.remove('typing'); el.classList.add('typed'); }
+
 function frame() {
   if (!running) return;
   rafId = requestAnimationFrame(frame);
@@ -3356,6 +3519,7 @@ function frame() {
     if (composer) composer.render(); else renderer.render(D.scene, D.cam);
     return;
   }
+  PTX.update(dt);
   updateParts(dt, t);
   // X-RAY 라이트 스윕 (7.5초마다 1회, 1.8초 동안 앞→뒤)
   { const sw = sweep.userData; sw.t = (sw.t + dt) % 7.5; const on = renderMode === 'holo' && sel == null && !REDUCED && S.shell > 0.9; const k = Math.min(1, sw.t / 1.8);
@@ -3374,21 +3538,28 @@ document.addEventListener('visibilitychange', () => {
 /* =========================================================
    17. INTRO (scan line wireframe → shell → grille 점등)
    ========================================================= */
-function countUp() {
-  document.querySelectorAll('.stat .num').forEach((el, k) => {
-    const to = +el.dataset.to, o = { v: 0 };
-    gsap.to(o, { v: to, duration: REDUCED ? 0.01 : 1.4, delay: 0.25 + k * 0.08, ease: 'power3.out', onUpdate: () => (el.textContent = Math.round(o.v)) });
+// 숫자 카운트업 (easeOutExpo 1.5s) + 끝나는 순간 1px 흰 스캔 라인 1회 · 중복 실행 방지
+let counted = false;
+function countUp(instant = false) {
+  if (counted) return; counted = true;
+  document.querySelectorAll('.stat').forEach((st, k) => {
+    const el = st.querySelector('.num'), to = +el.dataset.to;
+    const fin = () => { el.textContent = to; st.classList.remove('done'); void st.offsetWidth; st.classList.add('done'); };
+    if (instant || REDUCED) { fin(); return; }
+    const t0 = performance.now() + k * 80;
+    const tick = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 1500)); el.textContent = Math.round(to * (p === 1 ? 1 : 1 - Math.pow(2, -10 * p))); if (p < 1) requestAnimationFrame(tick); else fin(); };
+    requestAnimationFrame(tick);
   });
 }
 function intro() {
-  appEl.classList.add('ready');
-  countUp();
+  scanRing.visible = true;
   const scan = { h: 0.02 };
   gsap.to(scan, {
     h: 1.95, duration: REDUCED ? 0.4 : 1.5, ease: 'power2.inOut',
     onUpdate: () => { clipPlane.constant = scan.h; scanRing.position.y = scan.h; },
     onComplete: () => {
       if (!D.active) renderer.clippingPlanes = [];
+      TT.mirror.visible = true;
       gsap.to(scanRing.userData.mats, { opacity: 0, duration: 0.4, onComplete: () => (scanRing.visible = false) });
       $('#boot').classList.add('hide');
       gsap.to(S, { shell: 1, duration: 0.7, ease: 'power2.out', onUpdate: applyAll });
@@ -3418,11 +3589,55 @@ function boot() {
   new ResizeObserver(() => onResize()).observe(stageEl);
   addEventListener('orientationchange', () => setTimeout(onResize, 250));
   frame();
-  let started = false;
-  const start = () => { if (!started) { started = true; intro(); } };
-  (document.fonts?.ready ?? Promise.resolve()).then(start);
-  setTimeout(start, 1500);
+  runSequence();
 }
+
+/* =========================================================
+   18.5 INTRO SEQUENCE — 로딩(1.5s) → 파티클 타이틀 → 스크램블 → 타이핑 → UI → DOM 교체 → 3D 인트로
+   (시퀀스 중 클릭·키 입력 시 모든 단계를 최종 상태로 즉시 점프)
+   ========================================================= */
+const SEQ = { timers: [], done: false, intro3D: false };
+const later = (ms, fn) => SEQ.timers.push(setTimeout(fn, ms));
+function startIntro3D() { if (SEQ.intro3D) return; SEQ.intro3D = true; intro(); }
+function revealTop() { $('#topbar').classList.add('in'); scrambleEl($('.sec-label')); scrambleEl($('.brand')); }
+function hideLoader() { const L = $('#loader'); L.classList.add('up'); setTimeout(() => (L.style.display = 'none'), 1000); }
+function runSequence() {
+  const lt = $('#lt'), lb = $('#lb'), dur = REDUCED ? 200 : 1500, t0 = performance.now();
+  const fontsReady = Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 2500))]);
+  const ld = (t) => {
+    if (SEQ.done) return;
+    const p = Math.min(1, (t - t0) / dur);
+    lt.textContent = `Preparing studio… ${Math.round(p * 100)}%`; lb.style.width = p * 100 + '%';
+    if (p < 1) requestAnimationFrame(ld); else fontsReady.then(afterLoad);
+  };
+  requestAnimationFrame(ld);
+}
+function afterLoad() {
+  if (SEQ.done) return;
+  hideLoader();
+  if (REDUCED) {   // 모션 줄이기: 파티클·스크램블·타이핑 없이 0.4s 페이드인
+    SEQ.done = true;
+    $('#h1Main').style.transitionDuration = '.4s'; $('#h1Main').classList.add('in');
+    finishType($('#h1En')); $('#topbar').classList.add('in'); appEl.classList.add('ready'); countUp(true); startIntro3D();
+    return;
+  }
+  later(200, () => PTX.assemble());                                    // 1.7s 타이틀 파티클 조립
+  later(700, revealTop);                                               // 2.2s 라벨 스크램블
+  later(1100, () => typeIt($('#h1En')));                               // 2.6s 서브카피 타이핑
+  later(1500, () => { appEl.classList.add('ready'); countUp(); later(300, () => scrambleEl($('.model'))); });   // 3.0s UI 등장
+  later(1700, () => { PTX.handoff(); $('#h1Main').classList.add('in'); });   // 3.2s DOM 타이틀로 교체
+  later(1900, () => { startIntro3D(); SEQ.done = true; });             // 3.4s 3D 인트로
+}
+function skipSequence() {
+  if (SEQ.done) return;
+  SEQ.done = true; SEQ.timers.forEach(clearTimeout);
+  hideLoader();
+  PTX.cancel();
+  $('#h1Main').classList.add('in'); finishType($('#h1En')); $('#topbar').classList.add('in');
+  appEl.classList.add('ready'); countUp(true); startIntro3D();
+}
+addEventListener('pointerdown', skipSequence, { capture: true });
+addEventListener('keydown', skipSequence, { capture: true });
 boot();
 </script>
 </body>
