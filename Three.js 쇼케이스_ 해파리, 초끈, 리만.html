@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three.js 쇼케이스: 해파리, 초끈, 리만</title>
+<meta name="claude:search" content="세 가지 Three.js 3D 비주얼을 탭으로 오가는 페이지. 심해 발광 해파리 군집, 진동하는 초끈과 칼라비-야우 다양체, 리만 제타 함수 지형과 임계선 위 비자명 영점을 실시간으로 렌더링한다. 어두운 배경에 네온 발광과 블룸 효과가 있고, 마우스로 카메라를 돌리며 패널로 파라미터를 조절한다. WebGL 데모, 생성 아트, 수학 시각화.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#eef2ff;--mute:#a3abd0;--acc:#7ef3ff;--pink:#ff4fb0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#02040a;color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tabs{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:rgba(10,14,30,.72);border:1px solid rgba(255,255,255,.12);border-radius:999px;backdrop-filter:blur(8px);z-index:5}
+#tabs button{font:inherit;font-weight:700;font-size:14px;color:var(--mute);background:none;border:0;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer;white-space:nowrap}
+#tabs button[aria-selected=true]{color:#05060c;background:var(--acc)}
+#tabs button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+#info{position:fixed;top:72px;left:20px;max-width:min(380px,calc(100vw - 40px));z-index:4;pointer-events:none;text-shadow:0 1px 8px #000}
+#info h1{font-size:clamp(24px,3.4vw,38px);line-height:1.08;margin:0 0 8px}
+#info p{margin:0;color:var(--mute);font-size:15px}
+#fps{margin-top:10px;font-size:13px;color:var(--acc)}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);z-index:9;background:#02040a}
+#rz{position:fixed;left:20px;bottom:20px;z-index:4;display:none;background:rgba(8,6,20,.7);border:1px solid rgba(255,79,176,.35);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px)}
+#rz canvas{width:190px;height:190px;display:block}
+#rz div{font-size:13px;color:var(--mute);margin-top:6px;max-width:190px}
+#rz b{color:var(--pink)}
+.lil-gui.root{position:fixed;top:72px;right:16px;z-index:6;--background-color:rgba(10,14,30,.85);--widget-color:#262c48;--focus-color:#353d63;--number-color:#7ef3ff;--font-size:13px;--input-font-size:13px;--widget-height:26px;--name-width:46%}
+@media(max-width:700px){#tabs{top:auto;bottom:14px}#info{top:14px}#info p{font-size:13px}#rz{bottom:76px;left:12px}#rz canvas{width:130px;height:130px}.lil-gui.root{top:auto;bottom:70px;right:8px}}
+</style>
+<canvas id="c" aria-label="3D 시각화 캔버스"></canvas>
+<nav id="tabs" role="tablist">
+<button role="tab" id="t-jellyfish" aria-selected="true">심해 해파리</button>
+<button role="tab" id="t-strings" aria-selected="false">초끈이론</button>
+<button role="tab" id="t-riemann" aria-selected="false">리만 가설</button>
+</nav>
+<header id="info"><h1 id="ttl">심해 발광 해파리</h1><p id="dsc">프레넬 셰이더로 그린 반투명 갓과 맥동하는 촉수. 해파리 근처로 마우스를 가져가면 빛이 번집니다.</p><div id="fps">— fps</div></header>
+<div id="rz"><canvas id="sp" width="380" height="380"></canvas><div id="zi">ζ(½+it)의 궤적. 원점을 지날 때가 영점입니다.</div></div>
+<div id="load">Three.js 불러오는 중…</div>
+
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+"lil-gui":"https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"}}
+</script>
+<script>
+window.addEventListener('error',e=>{const l=document.getElementById('load');if(l){l.style.display='grid';l.textContent='오류: '+(e.message||'로드 실패')}});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+import GUI from 'lil-gui';
+
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+const DPR=Math.min(devicePixelRatio,2);
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow=innerWidth<700;
+const pointer=new THREE.Vector2(9,9);let pointerOn=false;
+canvas.addEventListener('pointermove',e=>{pointer.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);pointerOn=true});
+canvas.addEventListener('pointerleave',()=>{pointerOn=false});
+const lineMats=[];
+
+function stage(pos,target,bloom){
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,800);
+  camera.position.copy(pos);
+  const controls=new OrbitControls(camera,canvas);
+  controls.enableDamping=true;controls.target.copy(target);controls.enabled=false;
+  controls.autoRotate=!reduce;controls.autoRotateSpeed=0.35;
+  const composer=new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),bloom[0],bloom[1],bloom[2]);
+  composer.addPass(bloomPass);composer.addPass(new OutputPass());
+  const gui=new GUI({title:'파라미터'});gui.domElement.style.display='none';
+  if(narrow)gui.close();
+  return {scene,camera,controls,composer,bloomPass,gui,t:0};
+}
+
+/* 공통: 떠다니는 포인트 */
+function points(n,box,col,speed,size,interact){
+  const g=new THREE.BufferGeometry();const p=new Float32Array(n*3),s=new Float32Array(n);
+  for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*box[0];p[i*3+1]=(Math.random()-.5)*box[1];p[i*3+2]=(Math.random()-.5)*box[2];s[i]=Math.random()}
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('aS',new THREE.BufferAttribute(s,1));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{uT:{value:0},uPx:{value:size*DPR},uRo:{value:new THREE.Vector3()},uRd:{value:new THREE.Vector3(0,0,-1)},uAct:{value:0},uCol:{value:new THREE.Color(...col)},uSp:{value:speed},uH:{value:box[1]},uI:{value:interact?1:0}},
+    vertexShader:`uniform float uT,uPx,uAct,uSp,uH,uI;uniform vec3 uRo,uRd;attribute float aS;varying float vB;
+    void main(){vec3 p=position;p.y=mod(p.y+uT*uSp*(.4+aS)+uH*.5,uH)-uH*.5;p.x+=sin(uT*.3+aS*20.)*.4;
+    vec3 w=(modelMatrix*vec4(p,1.)).xyz;vec3 d=w-uRo;float dist=length(d-uRd*dot(d,uRd));
+    float near=uI*uAct*smoothstep(5.,0.,dist);
+    vB=.35+.4*(.5+.5*sin(uT*2.+aS*40.))+near*3.;
+    vec4 mv=viewMatrix*vec4(w,1.);gl_PointSize=uPx*(1.+near*1.2)*(14./-mv.z)*(.5+aS);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform vec3 uCol;varying float vB;void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,r);gl_FragColor=vec4(uCol*vB*a*a,1.);}`});
+  const o=new THREE.Points(g,m);o.frustumCulled=false;return o;
+}
+
+/* ───────── 1. 심해 해파리 ───────── */
+function buildJelly(){
+  const S=stage(new THREE.Vector3(0,1,30),new THREE.Vector3(0,0,0),[.75,.45,.22]);
+  const {scene}=S;const P={pulse:1,glow:1,bloom:.75,rotate:!reduce};
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(300,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 p;void main(){float h=p.y*.5+.5;gl_FragColor=vec4(mix(vec3(0.,.002,.008),vec3(0.,.035,.07),pow(h,3.)),1.);}`})));
+  /* 빛줄기 */
+  const rayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uT:{value:0}},
+    vertexShader:`varying vec2 vU;varying vec3 vN,vV;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform float uT;varying vec2 vU;varying vec3 vN,vV;void main(){float e=pow(abs(dot(vN,vV)),2.);float f=pow(vU.y,1.6)*e*(.6+.4*sin(uT*.4+vU.x*25.));gl_FragColor=vec4(vec3(.15,.45,.6)*f*.045,1.);}`});
+  for(let i=0;i<6;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,7,70,32,1,true),rayMat);m.position.set((i-2.5)*7,6,-8+Math.random()*6);m.rotation.z=(i-2.5)*.08;scene.add(m)}
+  const plank=points(2600,[60,40,50],[.2,.9,1],.12,1.4,true);
+  const snow=points(3500,[80,44,70],[.55,.6,.65],-.25,.9,false);
+  scene.add(plank,snow);
+  const VS=`uniform float uT,uPh,uSpd;varying vec3 vN,vV;varying float vY;
+  void main(){vec3 p=position;float y=p.y;float rim=1.-smoothstep(-.2,1.,y);float pu=sin(uT*uSpd+uPh);
+  p.xz*=1.-.22*pu*rim;p.y*=1.+.08*pu;float a=atan(p.z,p.x);p.y+=.05*sin(a*16.+uT*2.)*pow(rim,4.);
+  vY=y;vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
+  const FS=`uniform vec3 uA,uB;uniform float uGlow,uT;varying vec3 vN,vV;varying float vY;
+  void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.2);float b=.5+.5*sin(vY*28.-uT*3.);
+  vec3 c=mix(uB,uA,clamp(vY,0.,1.));float rg=smoothstep(.12,-.16,vY);
+  gl_FragColor=vec4(c*(.025+f*.55+b*.04+rg*.65)*uGlow,1.);}`;
+  const pal=[[[1,.3,.8],[.5,.2,1]],[[.2,.9,1],[.1,.3,1]],[[1,.5,.25],[1,.15,.5]],[[.5,1,.7],[.1,.7,1]],[[.85,.5,1],[.3,.5,1]]];
+  const bellGeo=new THREE.SphereGeometry(1,72,36,0,Math.PI*2,0,Math.PI*.56);
+  const jellies=[];
+  for(let k=0;k<9;k++){
+    const g=new THREE.Group();const s=1+Math.random()*1.3;g.scale.setScalar(s);
+    g.position.set((Math.random()-.5)*30,(Math.random()-.5)*28,(Math.random()-.5)*22);
+    const [ca,cb]=pal[k%pal.length];
+    const u={uT:{value:0},uPh:{value:Math.random()*6.28},uSpd:{value:1.4+Math.random()*.8},uA:{value:new THREE.Color(...ca)},uB:{value:new THREE.Color(...cb)},uGlow:{value:1}};
+    const mat=new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+    g.add(new THREE.Mesh(bellGeo,mat));
+    const core=new THREE.Mesh(bellGeo,mat.clone());core.material.uniforms=THREE.UniformsUtils.clone(u);core.material.uniforms.uGlow.value=1.6;core.scale.set(.42,.5,.42);core.position.y=.12;g.add(core);
+    const tents=[];const T=14;
+    for(let i=0;i<T;i++)tents.push({ang:i/T*6.283,r:.93,y0:-.12,len:4+Math.random()*4,n:44,sw:.7,spread:.12,o:Math.random()*6,oral:0});
+    for(let i=0;i<4;i++)tents.push({ang:i/4*6.283+.4,r:.14,y0:.05,len:2.2+Math.random(),n:30,sw:.4,spread:1.6,o:Math.random()*6,oral:1});
+    let segs=0;tents.forEach(t=>segs+=t.n-1);
+    const pos=new Float32Array(segs*6),col=new Float32Array(segs*6);let q=0;
+    tents.forEach(t=>{for(let i=1;i<t.n;i++){for(const uu of[(i-1)/(t.n-1),i/(t.n-1)]){const f=Math.pow(1-uu,1.3)*(t.oral?.7:.5);const c=t.oral?ca:cb;col[q++]=c[0]*f;col[q++]=c[1]*f;col[q++]=c[2]*f}}});
+    const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const tm=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+    const ls=new THREE.LineSegments(tg,tm);ls.frustumCulled=false;g.add(ls);
+    scene.add(g);
+    jellies.push({g,u,core:core.material.uniforms,tents,pos,tg,tm,s,v:.6+Math.random()*.6,glow:1});
+  }
+  const ray=new THREE.Raycaster();const tmp=new THREE.Vector3();
+  function tent(j,t){
+    const p=j.pos;let k=0;const sp=j.u.uSpd.value,ph=j.u.uPh.value;
+    for(const tn of j.tents){let px=0,py=0,pz=0;
+      for(let i=0;i<tn.n;i++){const u=i/(tn.n-1);const lag=t*sp+ph-u*2.5;
+        const r=tn.r*(1-.22*Math.sin(lag)*(tn.oral?.3:1))*(1+u*tn.spread);
+        const sw=Math.sin(t*.9+u*5+tn.o)*u*u*tn.sw;const drift=Math.sin(t*.5+tn.o)*u*u*.6;
+        const x=Math.cos(tn.ang)*r-Math.sin(tn.ang)*sw+drift;
+        const z=Math.sin(tn.ang)*r+Math.cos(tn.ang)*sw;
+        const y=tn.y0-u*tn.len*(1+.06*Math.sin(lag));
+        if(i>0){p[k++]=px;p[k++]=py;p[k++]=pz;p[k++]=x;p[k++]=y;p[k++]=z}
+        px=x;py=y;pz=z}}
+    j.tg.attributes.position.needsUpdate=true;
+  }
+  S.gui.add(P,'pulse',.3,3,.01).name('맥동 속도');
+  S.gui.add(P,'glow',.3,3,.01).name('발광 세기');
+  S.gui.add(P,'bloom',0,3,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.gui.add(P,'rotate').name('자동 회전').onChange(v=>S.controls.autoRotate=v);
+  S.update=dt=>{
+    S.t+=dt*P.pulse;const t=S.t;
+    rayMat.uniforms.uT.value=t;plank.material.uniforms.uT.value=t;snow.material.uniforms.uT.value=t;
+    ray.setFromCamera(pointer,S.camera);
+    plank.material.uniforms.uRo.value.copy(ray.ray.origin);plank.material.uniforms.uRd.value.copy(ray.ray.direction);
+    plank.material.uniforms.uAct.value+=((pointerOn?1:0)-plank.material.uniforms.uAct.value)*Math.min(1,dt*4);
+    for(const j of jellies){
+      const pu=Math.sin(t*j.u.uSpd.value+j.u.uPh.value);
+      j.g.position.y+=dt*P.pulse*(.3+.5*Math.max(0,pu))*j.v;
+      if(j.g.position.y>18){j.g.position.set((Math.random()-.5)*30,-18,(Math.random()-.5)*22)}
+      j.g.rotation.z=Math.sin(t*.3+j.u.uPh.value)*.15;j.g.rotation.x=Math.cos(t*.25+j.u.uPh.value)*.1;
+      const d=ray.ray.distanceToPoint(j.g.position);const near=pointerOn&&d<2.6*j.s;
+      if(near){ray.ray.closestPointToPoint(j.g.position,tmp);tmp.subVectors(j.g.position,tmp).normalize();j.g.position.addScaledVector(tmp,dt*1.2)}
+      j.glow+=((near?3:1)-j.glow)*Math.min(1,dt*3);
+      j.u.uT.value=t;j.core.uT.value=t;j.u.uGlow.value=j.glow*P.glow;j.core.uGlow.value=1.6*j.glow*P.glow;
+      j.tm.color.setScalar(j.glow*P.glow);
+      tent(j,t);
+    }
+  };
+  return S;
+}
+
+/* ───────── 2. 초끈이론 ───────── */
+function buildStrings(){
+  const S=stage(new THREE.Vector3(0,10,32),new THREE.Vector3(0,0,0),[.85,.4,.3]);
+  const {scene}=S;scene.background=new THREE.Color(0x020208);
+  const P={mode:3,tension:1,amp:1,alpha:.785,bloom:.85,rotate:!reduce};
+  scene.add(points(1800,[260,260,260],[.6,.6,1],0,1.2,false));
+  /* 칼라비-야우 (페르마 5차 다양체의 2차원 단면 투영) */
+  function cpow(r,i,p){const m=Math.hypot(r,i);if(m===0)return[0,0];const a=Math.atan2(i,r)*p,mp=Math.pow(m,p);return[mp*Math.cos(a),mp*Math.sin(a)]}
+  function cyGeo(al){
+    const n=5,G=22,pos=[],col=[],idx=[];let base=0;const c=new THREE.Color();
+    for(let k1=0;k1<n;k1++)for(let k2=0;k2<n;k2++){
+      const p1=2*Math.PI*k1/n,p2=2*Math.PI*k2/n;c.setHSL((.72+(k1*n+k2)/(n*n)*.45)%1,.9,.55);
+      for(let i=0;i<=G;i++){const a=-1+2*i/G;for(let j=0;j<=G;j++){const b=Math.PI/2*j/G;
+        const chr=Math.cosh(a)*Math.cos(b),chi=Math.sinh(a)*Math.sin(b),shr=Math.sinh(a)*Math.cos(b),shi=Math.cosh(a)*Math.sin(b);
+        let [z1r,z1i]=cpow(chr,chi,2/n),[z2r,z2i]=cpow(shi,-shr,2/n);
+        [z1r,z1i]=[z1r*Math.cos(p1)-z1i*Math.sin(p1),z1r*Math.sin(p1)+z1i*Math.cos(p1)];
+        [z2r,z2i]=[z2r*Math.cos(p2)-z2i*Math.sin(p2),z2r*Math.sin(p2)+z2i*Math.cos(p2)];
+        pos.push(z1r,z2r,Math.cos(al)*z1i+Math.sin(al)*z2i);col.push(c.r,c.g,c.b)}}
+      for(let i=0;i<G;i++)for(let j=0;j<G;j++){const a=base+i*(G+1)+j,b=a+G+1;idx.push(a,b,a+1,b,b+1,a+1)}
+      base+=(G+1)*(G+1)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g;
+  }
+  const cyMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,vertexColors:true,uniforms:{uT:{value:0}},
+    vertexShader:`varying vec3 vC,vN,vV;varying float vY;void main(){vC=color;vY=position.z;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform float uT;varying vec3 vC,vN,vV;varying float vY;void main(){float f=pow(1.-abs(dot(normalize(vN),vV)),2.5);float w=.5+.5*sin(vY*9.-uT*1.5);gl_FragColor=vec4(vC*(.012+f*.2+w*.015),1.);}`});
+  const cyWire=new THREE.MeshBasicMaterial({vertexColors:true,wireframe:true,transparent:true,opacity:.06,blending:THREE.AdditiveBlending,depthWrite:false});
+  const cy=new THREE.Group();cy.scale.setScalar(3.4);scene.add(cy);
+  let cyG=cyGeo(P.alpha);const cyM=new THREE.Mesh(cyG,cyMat),cyW=new THREE.Mesh(cyG,cyWire);cy.add(cyM,cyW);
+  /* D-브레인 */
+  const braneMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uT:{value:0}},
+    vertexShader:`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float uT;varying vec2 vP;float ln(float x){float d=fwidth(x);return 1.-smoothstep(0.,d*1.5,abs(fract(x)-.5)*1.);}
+    void main(){float r=length(vP),a=atan(vP.y,vP.x);float g=max(ln(r*1.2-.5),ln(a*12./3.14159-.5));float e=smoothstep(10.5,11.5,r)*smoothstep(14.5,13.5,r);float wv=.5+.5*sin(r*2.-uT*2.);gl_FragColor=vec4(vec3(.4,.25,1.)*(g*.3+.02+wv*.02)*e,1.);}`});
+  for(const y of[-8,8]){const m=new THREE.Mesh(new THREE.RingGeometry(10.5,14.5,128,4),braneMat);m.rotation.x=-Math.PI/2;m.position.y=y;scene.add(m)}
+  /* 끈 */
+  function makeLine(pts,w){const g=new LineGeometry();g.setPositions(new Float32Array(pts*3));g.setColors(new Float32Array(pts*3));
+    const m=new LineMaterial({linewidth:w,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,worldUnits:false});
+    m.resolution.set(innerWidth,innerHeight);lineMats.push(m);const l=new Line2(g,m);l.frustumCulled=false;scene.add(l);return l}
+  const N=220,M=120,loops=[],opens=[];
+  for(let k=0;k<7;k++)loops.push({l:makeLine(N+1,3),k,R:.9+Math.random()*.8,orb:6.2+k*.55,sp:(.12+Math.random()*.1)*(k%2?1:-1),ph:Math.random()*6.28,ph2:Math.random()*6.28,yo:(Math.random()-.5)*4,rx:Math.random()*3,ry:Math.random()*3,spin:.2+Math.random()*.4,c:new THREE.Color()});
+  const endGeo=new THREE.SphereGeometry(.16,16,8);
+  for(let k=0;k<5;k++){const ends=[0,1].map(()=>{const e=new THREE.Mesh(endGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(2.5,1.6,4)}));scene.add(e);return e});
+    opens.push({l:makeLine(M,2.5),k,ph:Math.random()*6.28,ends,c:new THREE.Color()})}
+  function write(l,f,n,closed){
+    const a=l.geometry.attributes.instanceStart.data,c=l.geometry.attributes.instanceColorStart.data;
+    let px,py,pz,pr,pg,pb;const v=new Float32Array(6);
+    for(let i=0;i<n;i++){f(i,v);if(i>0){const o=(i-1)*6;a.array.set([px,py,pz,v[0],v[1],v[2]],o);c.array.set([pr,pg,pb,v[3],v[4],v[5]],o)}
+      px=v[0];py=v[1];pz=v[2];pr=v[3];pg=v[4];pb=v[5]}
+    a.needsUpdate=true;c.needsUpdate=true;
+  }
+  S.gui.add(P,'mode',1,8,1).name('진동 모드 n');
+  S.gui.add(P,'tension',.2,4,.01).name('끈 장력');
+  S.gui.add(P,'amp',0,2,.01).name('진폭');
+  S.gui.add(P,'alpha',0,Math.PI,.01).name('CY 투영 각도').onChange(v=>{cyG.dispose();cyG=cyGeo(v);cyM.geometry=cyG;cyW.geometry=cyG});
+  S.gui.add(P,'bloom',0,3,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.gui.add(P,'rotate').name('자동 회전').onChange(v=>S.controls.autoRotate=v);
+  S.update=dt=>{
+    S.t+=dt;const t=S.t,n=P.mode,T=P.tension,A=P.amp*.22/Math.sqrt(T),w=Math.sqrt(T)*(1.2+n*.5);
+    cyMat.uniforms.uT.value=t;braneMat.uniforms.uT.value=t;cy.rotation.y=t*.08;cy.rotation.x=Math.sin(t*.05)*.4;
+    for(const L of loops){
+      L.c.setHSL((.52+n*.07+L.k*.035)%1,1,.55);const c=L.c;
+      const phi=t*L.sp+L.ph;L.l.position.set(Math.cos(phi)*L.orb,Math.sin(t*.4+L.ph)*1.5+L.yo,Math.sin(phi)*L.orb);
+      L.l.rotation.set(L.rx+t*L.spin*.5,L.ry+t*L.spin,0);
+      write(L.l,(i,v)=>{const th=i/N*6.2832;const d1=Math.cos(n*th-w*t+L.ph),d2=Math.cos((n+1)*th+1.3*w*t+L.ph2);
+        const r=L.R*(1+A*d1+.3*A*d2);v[0]=r*Math.cos(th);v[1]=r*Math.sin(th);v[2]=L.R*A*1.2*Math.sin(n*th+.8*w*t+L.ph);
+        const I=.5+1.7*Math.abs(d1);v[3]=c.r*I;v[4]=c.g*I;v[5]=c.b*I},N+1);
+    }
+    for(const O of opens){
+      O.c.setHSL((.8+n*.05+O.k*.03)%1,1,.6);const c=O.c;
+      const ang=O.k/5*6.2832+.35*Math.sin(t*.2+O.ph),cr=Math.cos(ang),sr=Math.sin(ang);
+      write(O.l,(i,v)=>{const u=i/(M-1);const d1=A*5*Math.sin(n*Math.PI*u)*Math.cos(w*t+O.ph),d2=A*3.5*Math.sin((n+1)*Math.PI*u)*Math.sin(1.1*w*t+O.ph);
+        const R=12.5+d1;v[0]=cr*R-sr*d2;v[1]=-8+16*u;v[2]=sr*R+cr*d2;
+        const I=.6+1.6*Math.abs(Math.sin(n*Math.PI*u)*Math.cos(w*t+O.ph));v[3]=c.r*I;v[4]=c.g*I;v[5]=c.b*I},M);
+      O.ends[0].position.set(cr*12.5,-8,sr*12.5);O.ends[1].position.set(cr*12.5,8,sr*12.5);
+    }
+  };
+  return S;
+}
+
+/* ───────── 3. 리만 가설 ───────── */
+function buildRiemann(){
+  const S=stage(new THREE.Vector3(18,16,8),new THREE.Vector3(0,0,-40),[.7,.4,.4]);
+  const {scene}=S;scene.background=new THREE.Color(0x050210);
+  const P={fly:true,speed:2.5,height:1,bloom:.7};
+  /* ζ(s): 디리클레 에타 + 보어와인 가속 */
+  const NB=64,d=[1];let term=1;for(let i=0;i<NB;i++){term=term*4*(NB+i)*(NB-i)/((2*i+1)*(2*i+2));d.push(d[i]+term)}
+  const cf=[],lg=[];for(let k=0;k<NB;k++){cf.push((k%2?-1:1)*(1-d[k]/d[NB]));lg.push(Math.log(k+1))}
+  function zeta(s,t){let er=0,ei=0;for(let k=0;k<NB;k++){const L=lg[k],m=cf[k]*Math.exp(-s*L);er+=m*Math.cos(t*L);ei-=m*Math.sin(t*L)}
+    const q=Math.pow(2,1-s),dr=1-q*Math.cos(t*Math.LN2),di=q*Math.sin(t*Math.LN2),D=dr*dr+di*di;return[(er*dr+ei*di)/D,(ei*dr-er*di)/D]}
+  const TMAX=50,XS=22,ZS=3,NS=49,NT=500;
+  const Zt=t=>-t*ZS;
+  const pos=new Float32Array(NS*NT*3),col=new Float32Array(NS*NT*3);
+  const pal=[new THREE.Color(1,.15,.6),new THREE.Color(.5,.18,1),new THREE.Color(.12,.75,1)];const cc=new THREE.Color();
+  for(let j=0;j<NT;j++){const t=j/(NT-1)*TMAX;for(let i=0;i<NS;i++){const s=.02+.96*i/(NS-1);const [zr,zi]=zeta(s,t);
+    const m=Math.min(Math.hypot(zr,zi),5);const h=2*Math.log(1+m);const o=(j*NS+i)*3;
+    pos[o]=(s-.5)*XS;pos[o+1]=h;pos[o+2]=Zt(t);
+    const u=((Math.atan2(zi,zr)/(2*Math.PI))+1)%1*3;const a=Math.floor(u)%3;cc.copy(pal[a]).lerp(pal[(a+1)%3],u-Math.floor(u));
+    col[o]=cc.r;col[o+1]=cc.g;col[o+2]=cc.b}}
+  const idx=[];for(let j=0;j<NT-1;j++)for(let i=0;i<NS-1;i++){const a=j*NS+i,b=a+NS;idx.push(a,a+1,b,b,a+1,b+1)}
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('color',new THREE.BufferAttribute(col,3));tg.setIndex(idx);
+  const terMat=new THREE.ShaderMaterial({vertexColors:true,side:THREE.DoubleSide,uniforms:{uHS:{value:1},uScan:{value:0}},
+    vertexShader:`uniform float uHS;varying vec3 vC;varying float vH,vX,vZ,vD;void main(){vec3 p=position;vH=p.y;p.y*=uHS;vC=color;vX=p.x;vZ=p.z;vec4 mv=modelViewMatrix*vec4(p,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`uniform float uScan;varying vec3 vC;varying float vH,vX,vZ,vD;void main(){
+    float k=vH*4.;float g=abs(fract(k-.5)-.5)/fwidth(k);float ln=1.-min(g,1.);
+    vec3 c=vC*(.02+.12*smoothstep(0.,3.5,vH))+vC*ln*(.12+.28*smoothstep(0.,3.,vH));
+    c+=vec3(1.,.35,.85)*(1.-smoothstep(0.,.18,abs(vX)))*.6;
+    c+=vec3(.5,.85,1.)*exp(-pow((vZ-uScan)*1.2,2.))*.45;
+    c*=exp(-vD*.006);gl_FragColor=vec4(c,1.);}`});
+  scene.add(new THREE.Mesh(tg,terMat));
+  scene.add(points(1500,[300,160,300],[.8,.5,1],0,1.1,false));
+  /* 영점 */
+  const zeros=[14.134725,21.02204,25.010858,30.424876,32.935062,37.586178,40.918719,43.327073,48.005151,49.773832];
+  const mkGeo=new THREE.SphereGeometry(.28,20,12),pilGeo=new THREE.CylinderGeometry(.05,.05,14,8,1,true);pilGeo.translate(0,7,0);
+  const pilMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`varying float vY;void main(){vY=position.y/14.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying float vY;void main(){gl_FragColor=vec4(vec3(1.,.3,.8)*pow(1.-vY,2.)*.9,1.);}`});
+  const ringGeo=new THREE.RingGeometry(.9,1,64);ringGeo.rotateX(-Math.PI/2);
+  const marks=zeros.map(z=>{const m=new THREE.Mesh(mkGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(3,1.1,2.4)}));m.position.set(0,.1,Zt(z));scene.add(m);
+    const p=new THREE.Mesh(pilGeo,pilMat);p.position.copy(m.position);scene.add(p);
+    const r=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(2.5,1.2,3),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));r.position.set(0,.15,Zt(z));scene.add(r);
+    return {m,r,age:9}});
+  /* ζ(½+it) 궤적 (인셋) */
+  const CS=.02,curve=[];for(let t=0;t<=TMAX;t+=CS)curve.push(zeta(.5,t));
+  const sp=$('sp'),cx=sp.getContext('2d'),zi=$('zi');let flash=0,lastZ=-1;
+  function drawSpiral(tn){
+    const W=sp.width,H=sp.height,sc=W/2/3.4;cx.clearRect(0,0,W,H);
+    cx.strokeStyle='rgba(255,255,255,.15)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(0,H/2);cx.lineTo(W,H/2);cx.moveTo(W/2,0);cx.lineTo(W/2,H);cx.stroke();
+    const end=Math.min(curve.length-1,Math.floor(tn/CS)),st=Math.max(0,end-700);
+    cx.lineWidth=3;cx.lineJoin='round';
+    for(let i=st+1;i<=end;i++){const a=(i-st)/(end-st+1);cx.strokeStyle=`rgba(255,${80+Math.round(120*a)},${190+Math.round(60*a)},${a})`;cx.beginPath();
+      cx.moveTo(W/2+curve[i-1][0]*sc,H/2-curve[i-1][1]*sc);cx.lineTo(W/2+curve[i][0]*sc,H/2-curve[i][1]*sc);cx.stroke()}
+    const c=curve[end];cx.fillStyle='#fff';cx.beginPath();cx.arc(W/2+c[0]*sc,H/2-c[1]*sc,6,0,7);cx.fill();
+    if(flash>0){cx.strokeStyle=`rgba(126,243,255,${flash})`;cx.lineWidth=3;cx.beginPath();cx.arc(W/2,H/2,10+(1-flash)*60,0,7);cx.stroke()}
+  }
+  S.gui.add(P,'fly').name('임계선 비행').onChange(v=>{S.controls.enabled=!v;if(!v){S.controls.target.copy(look)}});
+  S.gui.add(P,'speed',.5,8,.1).name('비행 속도 (t/초)');
+  S.gui.add(P,'height',.3,3,.01).name('높이 배율').onChange(v=>terMat.uniforms.uHS.value=v);
+  S.gui.add(P,'bloom',0,3,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.manual=()=>!P.fly;
+  let tn=0;const look=new THREE.Vector3(0,0,-12),tgt=new THREE.Vector3(),lk=new THREE.Vector3();
+  S.update=dt=>{
+    const prev=tn;tn+=dt*P.speed;let wrapped=false;if(tn>TMAX){tn=0;wrapped=true}
+    terMat.uniforms.uScan.value=Zt(tn);
+    zeros.forEach((z,i)=>{if(!wrapped&&prev<z&&tn>=z){marks[i].age=0;flash=1;lastZ=i;
+      zi.innerHTML=`<b>영점 #${i+1}</b> s = ½ + ${z.toFixed(6)}i<br>ζ(s) = 0, 실수부 정확히 ½`}});
+    for(const k of marks){k.age+=dt;const a=k.age/1.8;if(a<1){k.r.scale.setScalar(.3+a*9);k.r.material.opacity=1-a}else k.r.material.opacity=0;
+      k.m.scale.setScalar(1+2*Math.max(0,1-k.age*1.5))}
+    flash=Math.max(0,flash-dt*1.2);drawSpiral(tn);
+    if(P.fly){const z=Zt(tn);tgt.set(7,6.5*Math.max(.6,P.height),z+15);lk.set(0,.5,z-12);
+      if(wrapped){S.camera.position.copy(tgt);look.copy(lk)}
+      const f=1-Math.exp(-dt*3);S.camera.position.lerp(tgt,f);look.lerp(lk,f);S.camera.lookAt(look)}
+  };
+  S.onShow=()=>{S.controls.enabled=!P.fly};
+  return S;
+}
+
+const info={
+  jellyfish:['심해 발광 해파리','프레넬 셰이더로 그린 반투명 갓과 맥동하는 촉수. 해파리 근처로 마우스를 가져가면 빛이 번집니다.'],
+  strings:['초끈이론 시각화','닫힌 끈은 궤도를 돌며 진동하고, 열린 끈은 두 D-브레인 사이에 붙어 정상파를 만듭니다. 가운데는 칼라비-야우 다양체의 투영입니다.'],
+  riemann:['리만 가설','|ζ(s)|를 높이로, 위상을 색으로 칠한 0 < Re(s) < 1 띠. 분홍 선이 임계선 Re(s)=½이고, 비자명 영점은 모두 이 위에 있을 것으로 추측됩니다.']};
+const names=['jellyfish','strings','riemann'];
+const stages={jellyfish:buildJelly(),strings:buildStrings(),riemann:buildRiemann()};
+let cur='jellyfish';
+function show(nm){
+  if(!stages[nm])nm='jellyfish';cur=nm;
+  for(const n of names){$('t-'+n).setAttribute('aria-selected',n===nm);const s=stages[n];s.gui.domElement.style.display=n===nm?'':'none';s.controls.enabled=n===nm}
+  const s=stages[nm];if(s.onShow)s.onShow();
+  $('ttl').textContent=info[nm][0];$('dsc').textContent=info[nm][1];
+  $('rz').style.display=nm==='riemann'?'block':'none';
+}
+for(const n of names)$('t-'+n).addEventListener('click',()=>{if(location.hash!=='#'+n)location.hash=n;else show(n)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1)||'jellyfish');
+
+addEventListener('resize',()=>{const w=innerWidth,h=innerHeight;renderer.setSize(w,h);
+  for(const n of names){const s=stages[n];s.camera.aspect=w/h;s.camera.updateProjectionMatrix();s.composer.setSize(w,h)}
+  lineMats.forEach(m=>m.resolution.set(w,h))});
+
+const clock=new THREE.Clock();let fN=0,fT=0;const fps=$('fps');
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);const s=stages[cur];
+  s.update(dt);if(s.controls.enabled)s.controls.update();s.composer.render(dt);
+  fN++;fT+=dt;if(fT>.5){fps.textContent=Math.round(fN/fT)+' fps · '+renderer.domElement.width+'×'+renderer.domElement.height;fN=0;fT=0}}
+$('load').style.display='none';
+window.__stages=stages;
+frame();
+}
+</script>
+</body>
+</html>
