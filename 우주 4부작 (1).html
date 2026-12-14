@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우주 4부작</title>
+<meta name="claude:search" content="블랙홀, 은하 충돌, 양자 오비탈, 웜홀 네 장면을 탭으로 오가는 Three.js 인터랙티브 우주 쇼케이스. 흑체 온도와 도플러·중력 적색편이로 색을 계산하는 커(회전) 근사 블랙홀 레이마칭 셰이더(시간 누적 안티에일리어싱, 제트, 원반 안개), 수만 개 별의 은하 충돌 시뮬레이션, 수소 파동함수 점구름, 1인칭 웜홀 통과 시퀀스를 실시간 렌더링한다. 어두운 우주에 블룸 발광, 패널로 파라미터와 품질을 조절한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#efe9dc;--mute:#8e8a99;--acc:#b56cff;--line:rgba(239,233,220,.14);--bg:#04040c;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{position:fixed;z-index:4;pointer-events:none}
+#brand{top:26px;left:32px;display:flex;align-items:center;gap:10px;font:700 21px/1 "Cormorant Garamond",serif;letter-spacing:.01em}
+#brand svg{width:22px;height:22px}
+#pager{top:30px;right:34px;font:11px/1.5 var(--mono);color:var(--mute);letter-spacing:.08em;text-align:right}
+#pager b{color:var(--ink);font-weight:500}
+#fps{margin-top:6px;font-size:11px;opacity:.7}
+#vline{top:0;bottom:0;left:min(30vw,380px);width:1px;background:linear-gradient(transparent,var(--line) 20%,var(--line) 80%,transparent)}
+#hero{left:32px;top:50%;transform:translateY(-62%);max-width:min(440px,calc(100vw - 64px));text-shadow:0 2px 18px rgba(0,0,0,.7)}
+#eb{display:flex;align-items:center;gap:12px;font:500 11px/1.4 var(--mono);letter-spacing:.16em;color:var(--mute);margin-bottom:18px;font-weight:500}
+#eb::before{content:"";width:36px;height:1px;background:var(--mute)}
+#eb i{font-style:normal;color:var(--acc)}
+#ttl{font:700 clamp(44px,6vw,78px)/1.02 "Noto Sans KR",sans-serif;margin:0;letter-spacing:0}
+#sub{margin-top:16px;font-size:14px;color:#bdb9cc;display:flex;flex-wrap:wrap;gap:4px 10px}
+#sub span+span::before{content:"·";margin-right:10px;color:var(--mute)}
+#ann{inset:0;width:100%;height:100%}
+.lbl{position:fixed;z-index:4;pointer-events:auto;cursor:pointer;padding:6px 0;font-size:11px;color:#cfcbe0;letter-spacing:.04em;white-space:nowrap;transform:translateY(-50%);text-shadow:0 1px 8px #000;transition:opacity .4s}
+.lbl:hover{color:#d9b8ff}
+#hint{margin-top:14px;font-size:12px;color:var(--acc);opacity:.85}
+#home{position:fixed;right:100px;bottom:36px;z-index:6;font:inherit;font-size:12px;color:var(--ink);background:rgba(40,38,50,.75);border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:38px;cursor:pointer;backdrop-filter:blur(8px);display:none}
+#home:focus-visible{outline:2px solid var(--acc)}
+#nav{position:fixed;left:32px;right:210px;bottom:30px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;z-index:5}
+#nav button{font:inherit;background:none;border:0;color:var(--mute);text-align:left;padding:10px 0 0;cursor:pointer;min-height:44px;font-size:12px;letter-spacing:.06em;position:relative}
+#nav button::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--line);border-radius:2px}
+#nav button i{position:absolute;left:0;top:0;height:2px;width:0;background:var(--acc);border-radius:2px;box-shadow:0 0 10px var(--acc)}
+#nav button[aria-selected=true]{color:var(--ink)}
+#nav button:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+#nav b{font-weight:500;margin-right:8px;color:var(--acc)}
+#gear{position:fixed;right:30px;bottom:26px;width:58px;height:58px;border-radius:50%;border:1px solid var(--line);background:rgba(40,38,50,.75);backdrop-filter:blur(8px);color:var(--ink);display:grid;place-items:center;cursor:pointer;z-index:6}
+#gear:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+#gear[aria-pressed=true]{background:var(--acc);color:#14081f}
+#load{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;color:var(--mute);z-index:9;background:var(--bg);text-align:center;padding:24px;transition:opacity .9s}
+#load.out{opacity:0;pointer-events:none}
+#load h2{margin:0;font:700 clamp(34px,6vw,64px)/1.05 "Cormorant Garamond",serif;color:var(--ink)}
+#load .st{font:11px/1.6 var(--mono);letter-spacing:.14em}
+#load .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#load button{font:500 12px/1 var(--mono);letter-spacing:.14em;min-height:46px;padding:0 22px;border-radius:999px;cursor:pointer}
+#enter{background:var(--acc);color:#14081f;border:0}#enterQ{background:none;color:var(--ink);border:1px solid var(--line)}
+#load button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#snd{position:fixed;top:24px;right:112px;z-index:6;font:10px/1 var(--mono);letter-spacing:.14em;color:var(--mute);background:none;border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:30px;cursor:pointer;display:none}
+#snd[aria-pressed=true]{color:var(--ink);border-color:var(--acc)}
+@media(max-width:700px){#snd{top:16px;right:84px}}
+.lil-gui.root{position:fixed;top:auto;bottom:100px;right:30px;z-index:6;--background-color:rgba(14,12,22,.88);--widget-color:#29263a;--focus-color:#38344f;--number-color:#c99bff;--font-size:12px;--input-font-size:12px;--widget-height:26px;--name-width:44%;border-radius:10px;overflow:hidden;max-height:calc(100vh - 140px);overflow-y:auto}
+@media(max-width:700px){#home{right:80px;bottom:22px}#hint{display:none}#brand{top:18px;left:18px}#pager{top:20px;right:18px}#hero{left:18px;top:22%;transform:none}#vline{display:none}#nav{left:18px;right:90px;bottom:18px;gap:8px}#nav span{display:none}#gear{right:18px;bottom:14px;width:52px;height:52px}.lbl{font-size:10px}.lil-gui.root{right:12px;bottom:80px}}
+</style>
+<canvas id="c" aria-label="우주 3D 시각화"></canvas>
+<div id="vline" class="ui"></div>
+<div id="brand" class="ui"><svg viewBox="0 0 24 24" fill="none" stroke="#b56cff" stroke-width="1.6"><circle cx="12" cy="12" r="3.2" fill="#b56cff"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-25 12 12)"/></svg>Cosmos Atlas</div>
+<div id="pager" class="ui"><b id="pg">01</b> / 04<div id="fps">— fps</div></div>
+<section id="hero" class="ui"><div id="eb">CASE 01 <i>/</i> BLACK HOLE</div><h1 id="ttl">블랙홀</h1><div id="sub"><span>커 근사 측지선</span><span>흑체 · 도플러 · 중력 적색편이</span></div><div id="hint">클릭: 그 지점으로 확대 이동 · 라벨 클릭: 따라가기 · 더블클릭: 전체 보기</div><button id="flyBtn" type="button">우주비행사로 출발<kbd>F</kbd></button></section>
+<svg id="ann" class="ui"></svg>
+<div id="lbls"></div>
+<nav id="nav" role="tablist">
+<button role="tab" id="t-blackhole" aria-selected="true"><i></i><b>01</b><span>블랙홀</span></button>
+<button role="tab" id="t-galaxy" aria-selected="false"><i></i><b>02</b><span>은하 충돌</span></button>
+<button role="tab" id="t-orbital" aria-selected="false"><i></i><b>03</b><span>양자 오비탈</span></button>
+<button role="tab" id="t-wormhole" aria-selected="false"><i></i><b>04</b><span>웜홀</span></button>
+</nav>
+<button id="home">전체 보기</button>
+<button id="gear" aria-label="파라미터 패널 열기" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+<style>
+#flyBtn{pointer-events:auto;margin-top:18px;font:inherit;font-size:13px;font-weight:700;color:#14081f;background:var(--acc);border:0;border-radius:999px;padding:0 18px;min-height:44px;cursor:pointer;box-shadow:0 0 26px rgba(181,108,255,.45)}
+#flyBtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#flyBtn kbd{font:inherit;font-size:11px;margin-left:8px;border:1px solid rgba(20,8,31,.35);border-radius:4px;padding:0 5px;opacity:.75}
+#hud{position:fixed;inset:0;z-index:7;pointer-events:none;display:none}
+body.flying #hud{display:block}
+body.flying #hero,body.flying #nav,body.flying #vline,body.flying #ann,body.flying #lbls,body.flying #home,body.flying #gear,body.flying .lil-gui.root{display:none!important}
+#warp{position:absolute;inset:0;width:100%;height:100%}
+#canopy{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 50%,transparent 62%,rgba(0,0,0,.55) 100%)}
+#canopy::before,#canopy::after{content:"";position:absolute;width:46px;height:46px;border:1px solid rgba(181,108,255,.5)}
+#canopy::before{left:22px;bottom:22px;border-right:0;border-top:0}#canopy::after{right:22px;top:76px;border-left:0;border-bottom:0}
+#ret{position:absolute;left:50%;top:50%;width:84px;height:84px;transform:translate(-50%,-50%);opacity:.8}
+#stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border:1px solid rgba(255,255,255,.25);border-radius:50%;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--acc);box-shadow:0 0 14px var(--acc)}
+#hTop{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;white-space:nowrap}
+#hInfo{font:11px/1.4 var(--mono);color:#d9d2c3;letter-spacing:.04em;text-shadow:0 1px 8px #000}
+#exit,#pov{pointer-events:auto;font:500 11px/1 var(--mono);letter-spacing:.06em;color:var(--ink);background:rgba(40,38,50,.75);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px;cursor:pointer}
+#hSpd{position:absolute;left:32px;bottom:30px;width:230px}#hSpd #tl,#hSpd #cross,#hSpd #gam{color:#cfcbe0;margin-top:3px;letter-spacing:0}
+#hSpd small{display:block;font:10px/1.5 var(--mono);color:var(--mute);letter-spacing:.08em}
+#spdN{font:700 44px/1.1 var(--mono);letter-spacing:-.02em}#spdN span{font-size:16px;color:var(--mute);margin-left:4px;font-weight:500}
+.bar{height:3px;background:var(--line);border-radius:2px;margin:6px 0 12px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+#enBar{background:#7fd4ff;box-shadow:0 0 10px #7fd4ff}
+#hBtns{position:absolute;right:30px;bottom:28px;display:flex;gap:8px}
+#hBtns button{pointer-events:auto;font:inherit;font-size:13px;color:var(--ink);background:rgba(40,38,50,.75);border:1px solid var(--line);border-radius:999px;min-width:74px;min-height:52px;backdrop-filter:blur(8px);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#hBtns button[data-k=boost]{background:var(--acc);color:#14081f;font-weight:700;border:0}
+#hBtns button.on{outline:2px solid #fff}
+#hHelp{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:10px/1.4 var(--mono);color:var(--mute);white-space:nowrap}
+#bo{position:fixed;inset:0;z-index:8;background:#000;opacity:0;pointer-events:none;display:grid;place-items:center;text-align:center;transition:opacity .5s;color:#cfcbe0;font-size:15px;padding:24px}
+#bo.on{opacity:1}
+@media(max-width:700px){#hSpd{left:18px;bottom:96px;width:150px}#spdN{font-size:34px}#hBtns{right:12px;left:12px;bottom:18px;justify-content:space-between}#hBtns button{flex:1}#hHelp{display:none}#hTop{top:56px}}
+</style>
+<div id="hud">
+<canvas id="warp"></canvas><div id="canopy"></div>
+<svg id="ret" viewBox="-42 -42 84 84" fill="none" stroke="#e8dcff" stroke-width="1.2"><circle r="13"/><circle r="1.6" fill="#e8dcff"/><path d="M-34 0h12M22 0h12M0-34v12M0 22v12"/></svg>
+<div id="stick"><i></i></div>
+<div id="hTop"><div style="display:flex;gap:8px"><button id="pov" type="button">1인칭 · V</button><button id="exit" type="button">하차 · Esc</button></div><div id="hInfo">—</div></div>
+<div id="hSpd"><small>VESSEL VELOCITY · 실제 속도</small><div id="spdN"><b id="spd">0.00</b><span id="spdU">c</span></div><div class="bar"><i id="spdBar"></i></div><small id="gam">γ 1.00</small><small id="tl">정지</small><small id="cross"></small><small style="margin-top:10px">PROPELLANT · 추진제</small><div class="bar"><i id="enBar"></i></div></div>
+<div id="hBtns"><button type="button" data-k="brake">감속</button><button type="button" data-k="thrust">추진</button><button type="button" data-k="boost">부스트</button></div>
+<div id="hHelp">드래그: 조종 · W/S 추진·후진 · Shift 부스트 · Space 감속 · Q/E 롤 · 방향키 회전 · V 시점 · F/Esc 하차</div>
+</div>
+<div id="bo"><p id="boT"></p></div>
+<div id="load"><div class="st" id="ldS">INITIALIZING 80,000 STELLAR BODIES · 4 CHAPTERS</div><h2>Cosmos Atlas</h2><div style="color:var(--ink);font-size:14px">우주 4부작 · 블랙홀 · 은하 충돌 · 양자 오비탈 · 웜홀</div>
+<div class="row" id="ldB" style="visibility:hidden"><button id="enter" type="button">입장 · ENTER</button><button id="enterQ" type="button">소리 없이 입장</button></div><div class="st">HEADPHONES RECOMMENDED · 소리와 함께 감상하세요</div></div>
+<button id="snd" type="button" aria-pressed="false">SOUND OFF</button>
+
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+"lil-gui":"https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"}}
+</script>
+<script>window.addEventListener('error',e=>{const l=document.getElementById('load');if(l){l.style.display='grid';l.textContent='오류: '+(e.message||'로드 실패')}});</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import GUI from 'lil-gui';
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+renderer.toneMapping=THREE.AgXToneMapping;renderer.toneMappingExposure=1.0;
+const Q={quality:'high'};
+/* bh: 블랙홀 레이마칭 내부 해상도 배율 (TAA가 디테일을 되살림) */
+const QV={high:{pr:Math.min(devicePixelRatio,2),steps:380,bh:.7,gal:40000,orb:150000},medium:{pr:Math.min(devicePixelRatio,1.25),steps:260,bh:.6,gal:30000,orb:100000},low:{pr:Math.min(devicePixelRatio,.8),steps:160,bh:.5,gal:15000,orb:50000}};
+renderer.setPixelRatio(QV.high.pr);renderer.setSize(innerWidth,innerHeight);
+const narrow=innerWidth<700,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ── 공통 GLSL ── */
+const NOISE=`
+float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+vec3 h33(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}`;
+/* 별: 실제 하늘처럼 대부분 주황 왜성 + 드문 청색 거성(흑체색), 등급은 거듭제곱 분포,
+   점확산함수는 Moffat(날카로운 코어 + 넓은 날개), 밝은 별만 회절 스파이크.
+   성운: 시작할 때 큐브맵에 볼류메트릭 레이마칭으로 한 번 구워 두고 읽는다 → 블랙홀 렌즈가 성운까지 휘게 함 */
+const SPACE=NOISE+`
+uniform samplerCube uNebA,uNebB;
+vec3 bbS(float t){t=clamp(t,1000.,40000.)/100.;vec3 c;
+ c.r=t<=66.?1.:1.292936*pow(t-60.,-.1332048);c.g=t<=66.?.3900816*log(t)-.6318414:1.1298909*pow(t-60.,-.0755148);
+ c.b=t>=66.?1.:(t<=19.?0.:.5432068*log(t-10.)-1.1962541);return pow(clamp(c,0.,1.),vec3(2.2));}
+vec3 starCol(float u){float T=u>.94?9000.+26000.*(u-.94)/.06:2900.+3600.*pow(u/.94,1.6);vec3 c=bbS(T);return mix(c/max(c.r,max(c.g,c.b)),vec3(1.),.22);}
+vec3 starLayer(vec3 d,float sc,float th,float gain,float spk){
+ vec3 p=d*sc,c=floor(p),f=fract(p);vec3 h=h33(c);if(h.z<th)return vec3(0.);
+ float flux=pow((h.z-th)/(1.-th),3.)*gain;
+ vec3 o=f-(h*.4+.3);o-=d*dot(o,d);float r=length(o);
+ float px=max(length(fwidth(p)),1e-4),al=px*.75;
+ float I=flux*pow(1.+r*r/(al*al),-3.)+flux*.02*exp(-r/(px*3.));
+ if(spk>0.&&flux>.35){vec3 t1=normalize(cross(d,vec3(.3,1.,.1))),t2=cross(d,t1);float x=dot(o,t1),y=dot(o,t2);
+  float L=px*(5.+18.*flux)*spk;
+  I+=flux*.22*(exp(-abs(y)/(px*.45))*exp(-abs(x)/L)+exp(-abs(x)/(px*.45))*exp(-abs(y)/L));}
+ return starCol(h.x)*I;}
+vec3 stars(vec3 d){return starLayer(d,22.,.992,4.,1.)+starLayer(d,70.,.955,1.1,0.)+starLayer(d,190.,.94,.45,0.)+starLayer(d,420.,.92,.2,0.);}
+vec3 spaceA(vec3 d,float neb){return stars(d)+textureCube(uNebA,d).rgb*neb*.45;}
+vec3 spaceB(vec3 d,float neb){return stars(d)+textureCube(uNebB,d).rgb*neb*.45;}`;
+/* 성운 굽기: 방향마다 껍질을 따라 밀도장을 적분(방출 + 먼지 흡수), 팔레트는 보라 + 보색 하나 */
+function bakeNebula(cA,cB,seed){
+  const rt=new THREE.WebGLCubeRenderTarget(narrowQ?256:512,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+  const sc=new THREE.Scene();sc.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:NOISE+`varying vec3 vD;
+    void main(){vec3 d=normalize(vD);vec3 sd=vec3(${seed},${seed*1.7},${seed*.3});
+      float reg=smoothstep(.38,.78,fbm(d*1.6+sd));float band=exp(-pow(d.y*2.4+.5*fbm(d*2.+sd)-.25,2.));reg=max(reg,band*.75);
+      vec3 col=vec3(0.);float T=1.;
+      for(int i=0;i<40;i++){vec3 p=d*(1.4+float(i)*.035)+sd;
+        float w=fbm(p*1.1);float den=smoothstep(.42,.9,fbm(p*2.2+w*1.4))*reg;
+        float dust=smoothstep(.5,.72,fbm(p*4.3-w))*reg;
+        vec3 e=mix(${cA},${cB},smoothstep(.35,.7,fbm(p*.9+3.1)));e+=vec3(1.,.9,.95)*pow(den,4.)*.6;
+        col+=T*e*den*.11;T*=exp(-(den*.05+dust*.22));}
+      gl_FragColor=vec4(col,1.);}`})));
+  const cc=new THREE.CubeCamera(.1,20,rt);cc.update(renderer,sc);sc.children[0].geometry.dispose();sc.children[0].material.dispose();return rt}
+const narrowQ=innerWidth<700;
+const NEB_A=bakeNebula('vec3(.42,.16,.85)','vec3(.06,.55,.62)',3.1),NEB_B=bakeNebula('vec3(.75,.12,.42)','vec3(1.,.52,.14)',7.7);
+const NEBU={uNebA:{value:NEB_A.texture},uNebB:{value:NEB_B.texture}};
+const PAL_A=['vec3(.10,.22,.42)','vec3(.32,.12,.30)'],PAL_B=['vec3(.45,.10,.22)','vec3(.95,.45,.12)'];
+
+/* ── 피니시 패스(하나로 병합): 방사 블러(부스트) → 색수차 → 렌즈 더트(밝은 곳에만) → 스플릿 톤 → 비네트 → 그레인 → 디더 ── */
+const FinalShader={uniforms:{tDiffuse:{value:null},uT:{value:0},uCA:{value:.6},uGr:{value:.03},uRad:{value:0},uDirt:{value:.5},
+   uSh:{value:new THREE.Vector3()},uHi:{value:new THREE.Vector3()},uSat:{value:1},uAsp:{value:1}},
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+ fragmentShader:NOISE+`uniform sampler2D tDiffuse;uniform float uT,uCA,uGr,uRad,uDirt,uSat,uAsp;uniform vec3 uSh,uHi;varying vec2 vUv;
+ vec3 tap(vec2 uv){vec2 c=uv-.5;float d=dot(c,c);vec2 o=c*d*.02*uCA;return vec3(texture2D(tDiffuse,uv+o).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-o).b);}
+ void main(){vec3 col=tap(vUv);
+  if(uRad>.001){vec3 a=col;for(int i=1;i<8;i++)a+=tap(mix(vUv,vec2(.5),float(i)*.012*uRad));col=a/8.;}
+  vec2 q=vec2((vUv.x-.5)*uAsp,vUv.y-.5);
+  if(uDirt>0.){float g=0.;for(int i=0;i<10;i++){float a=float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*(.06+.024*float(i))/vec2(uAsp,1.);g+=dot(texture2D(tDiffuse,vUv+o).rgb,vec3(.33));}
+   g=smoothstep(.35,1.1,g/10.);
+   float dirt=pow(n3(vec3(q*7.,1.3)),3.)*.9+pow(n3(vec3(q*23.,4.1)),6.)*2.+smoothstep(.62,.9,n3(vec3(q*vec2(2.,14.),9.)))*.35;
+   col+=vec3(1.,.93,.85)*dirt*g*uDirt*.35;}
+  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);
+  col+=uSh*pow(1.-clamp(l,0.,1.),3.)+uHi*l*l;
+  float v=dot(q,q);col*=1.-v*.8;
+  float n=fract(sin(dot(vUv*vec2(1733.,947.)+fract(uT)*91.,vec2(12.9898,78.233)))*43758.5453);
+  col+=(n-.5)*uGr;col+=(h13(vec3(gl_FragCoord.xy,fract(uT)*61.))-.5)/255.;
+  gl_FragColor=vec4(col,1.);}`};
+/* 장면별 "필름 스톡" */
+const LOOKS={blackhole:{sh:[-.012,.004,.03],hi:[.035,.012,-.02],sat:1.04,ca:.6,dirt:.7},galaxy:{sh:[-.01,0,.03],hi:[.01,.01,.02],sat:1.05,ca:.5,dirt:.25},
+  orbital:{sh:[.012,-.006,.03],hi:[.0,0,.02],sat:1.15,ca:.45,dirt:.3},wormhole:{sh:[.02,-.01,.03],hi:[.03,.01,.0],sat:1.05,ca:1.6,dirt:.6}};
+
+/* ── 3인칭 우주비행사: 별도 씬을 각 장면 위에 깊이만 지우고 그린다 (블룸·톤매핑은 공유) ── */
+const astroScene=new THREE.Scene(),astro=new THREE.Group(),aBody=new THREE.Group();astroScene.add(astro);astro.add(aBody);
+const AP={}; /* 팔다리 피벗, 불꽃 */
+{
+  const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();AP.pm=pm;AP.es=es;
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(10,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,
+    vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    uniforms:{uN:{value:null}},fragmentShader:`uniform samplerCube uN;varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=mix(vec3(.012,.014,.03),vec3(.16,.18,.3),smoothstep(-.3,1.,d.y));c+=vec3(1.,.62,.32)*exp(-pow(d.y*5.,2.))*.55;c+=textureCube(uN,d).rgb*2.2;gl_FragColor=vec4(c,1.);}`})));
+  /* 직조 노멀맵(캔버스로 생성) */
+  const N=64,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d'),id=cx.createImageData(N,N),H=(x,y)=>{x=(x+N)%N;y=(y+N)%N;const u=(x%8)/8,v=(y%8)/8,o=((x>>3)+(y>>3))&1;return o?Math.sin(u*Math.PI)*.8+Math.sin(v*6.283)*.2:Math.sin(v*Math.PI)*.8+Math.sin(u*6.283)*.2};
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=H(x+1,y)-H(x-1,y),dy=H(x,y+1)-H(x,y-1),l=Math.hypot(dx,dy,1),i=(y*N+x)*4;id.data[i]=(-dx/l*.5+.5)*255;id.data[i+1]=(-dy/l*.5+.5)*255;id.data[i+2]=(1/l*.5+.5)*255;id.data[i+3]=255}
+  cx.putImageData(id,0,0);const weave=new THREE.CanvasTexture(cv);weave.wrapS=weave.wrapT=THREE.RepeatWrapping;weave.repeat.set(5,5);
+  const M=(c,r=.6,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,envMapIntensity:.8});
+  const suit=new THREE.MeshPhysicalMaterial({color:0xece6da,roughness:.86,sheen:1,sheenRoughness:.5,sheenColor:new THREE.Color(0xfff1dc),normalMap:weave,normalScale:new THREE.Vector2(.35,.35),envMapIntensity:.7});
+  const pack=new THREE.MeshPhysicalMaterial({color:0xe9e1cf,roughness:.35,clearcoat:.6,clearcoatRoughness:.25,envMapIntensity:.9}),grey=M(0x8d9097,.45,.4),dark=M(0x1c1d24,.45,.6);
+  const gold=new THREE.MeshPhysicalMaterial({color:0xffc56e,metalness:1,roughness:.07,clearcoat:1,clearcoatRoughness:.03,iridescence:.55,iridescenceIOR:1.6,iridescenceThicknessRange:[220,620],envMapIntensity:1.8});
+  const mesh=(g,m,p,r,sc)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);if(r)o.rotation.set(...r);if(sc)o.scale.set(...sc);return o};
+  const cap=(r,l)=>new THREE.CapsuleGeometry(r,l,6,14);
+  aBody.add(mesh(cap(.2,.3),suit,[0,0,0],null,[1.08,1,.82]));
+  aBody.add(mesh(new THREE.TorusGeometry(.13,.028,10,28),grey,[0,.27,0],[Math.PI/2,0,0]));
+  aBody.add(mesh(new THREE.SphereGeometry(.175,32,20),suit,[0,.42,0]));
+  aBody.add(mesh(new THREE.SphereGeometry(.15,32,20),gold,[0,.43,-.055],null,[1,.82,.85]));
+  aBody.add(mesh(new THREE.BoxGeometry(.42,.52,.2),pack,[0,.06,.21]));
+  aBody.add(mesh(new THREE.BoxGeometry(.3,.12,.06),dark,[0,.2,.33]));
+  const led=mesh(new THREE.SphereGeometry(.018,10,8),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,.7,3.2)}),[.13,.22,.36]);aBody.add(led);AP.led=led;
+  AP.fl=[];
+  for(const x of[-.13,.13]){aBody.add(mesh(new THREE.CylinderGeometry(.04,.055,.08,14),dark,[x,-.2,.34],[Math.PI/2,0,0]));
+    for(const [rad,len,col,op] of[[.05,.5,0x6fb6ff,.55],[.025,.32,0xeaf4ff,.9]]){const g=new THREE.ConeGeometry(rad,len,14,1,true);g.translate(0,-len/2,0);g.rotateX(-Math.PI/2);
+      const f=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+      f.position.set(x,-.2,.38);aBody.add(f);AP.fl.push(f)}}
+  const limb=(px,py,r,l,end,endM)=>{const g=new THREE.Group();g.position.set(px,py,0);g.add(mesh(cap(r,l),suit,[0,-(l/2+r*.6),0]));g.add(mesh(end,endM,[0,-(l+r*1.3),0]));aBody.add(g);return g};
+  AP.aL=limb(-.27,.14,.065,.3,new THREE.SphereGeometry(.06,14,10),grey);AP.aR=limb(.27,.14,.065,.3,new THREE.SphereGeometry(.06,14,10),grey);
+  AP.lL=limb(-.1,-.3,.08,.36,new THREE.BoxGeometry(.13,.1,.2),grey);AP.lR=limb(.1,-.3,.08,.36,new THREE.BoxGeometry(.13,.1,.2),grey);
+  AP.hemi=new THREE.HemisphereLight(0x8a9acc,0x1a140f,.35);AP.key=new THREE.DirectionalLight(0xffc890,2.4);AP.rim=new THREE.DirectionalLight(0xa58cff,1.3);
+  AP.key.target=astro;AP.rim.target=astro;astroScene.add(AP.hemi,AP.key,AP.rim);
+}
+function astroEnv(neb){const m=AP.es.children[0].material;m.uniforms.uN.value=neb.texture;
+  const old=astroScene.environment;astroScene.environment=AP.pm.fromScene(AP.es,.04).texture;if(old)old.dispose()}
+astroEnv(NEB_A);
+/* 비행 중 먼지 스트릭: 카메라 주변 상자 안에서 감싸 돌며, 속도 방향으로 늘어난다 */
+let dInit=false;const dW=new Float32Array(260*3);const DUST=260,dGeo=new THREE.BufferGeometry(),dPos=new Float32Array(DUST*6),dSeed=new Float32Array(DUST*3).map(()=>Math.random());
+dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
+const dustMat=new THREE.LineBasicMaterial({color:0xd8dcff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const dust=new THREE.LineSegments(dGeo,dustMat);dust.frustumCulled=false;astroScene.add(dust);
+const stages={};const finals=[];
+function stage(scene,camera,ctrlCam,bloom,opt={}){
+  const controls=new OrbitControls(ctrlCam||camera,canvas);
+  controls.enableDamping=true;controls.enablePan=false;controls.enabled=false;
+  controls.autoRotate=!reduce;controls.autoRotateSpeed=opt.ar??.25;
+  let idle;controls.addEventListener('start',()=>{controls.autoRotate=false;clearTimeout(idle)});
+  controls.addEventListener('end',()=>{clearTimeout(idle);idle=setTimeout(()=>{controls.autoRotate=!reduce},4000)});
+  const composer=new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene,camera));
+  const ap=new RenderPass(astroScene,ctrlCam||camera);ap.clear=false;ap.clearDepth=true;ap.enabled=false;composer.addPass(ap);
+  const bp=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),...bloom);composer.addPass(bp);
+  composer.addPass(new OutputPass());
+  const fp=new ShaderPass(FinalShader);composer.addPass(fp);finals.push(fp);
+  const gui=new GUI({title:'파라미터'});gui.domElement.style.display='none';if(narrow)gui.close();
+  return {scene,camera,controls,composer,bloomPass:bp,gui,fp,ap,t:0};
+}
+function bgSphere(c1,c2,neb){return new THREE.Mesh(new THREE.SphereGeometry(900,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+  vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  uniforms:NEBU,fragmentShader:SPACE+`varying vec3 vD;void main(){gl_FragColor=vec4(spaceA(normalize(vD),${neb}),1.);}`}))}
+function quadStage(frag,uniforms,bloom,camPos,opt){
+  const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  const mat=new THREE.ShaderMaterial({uniforms,vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:frag});
+  const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat);q.frustumCulled=false;scene.add(q);
+  const vcam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);vcam.position.copy(camPos);
+  const S=stage(scene,cam,vcam,bloom,opt);S.vcam=vcam;S.mat=mat;return S;
+}
+
+/* ───────── 1. 블랙홀 ─────────
+   단위: 슈바르츠실트 반경 r_s = 1 (M = 0.5).
+   파이프라인: 저해상도 레이마칭(서브픽셀 지터) → 재투영 + 이웃 클램프 TAA → 샤프닝 업스케일 → 블룸/톤매핑 */
+{
+  const U={...NEBU,uOff:{value:0},uAsp:{value:1},uFov:{value:.9},uCamPos:{value:new THREE.Vector3()},uCamRot:{value:new THREE.Matrix3()},uT:{value:0},
+    uTilt:{value:0},uSpin:{value:1},uDop:{value:1},uLens:{value:1},uSteps:{value:380},
+    uA:{value:0},uRin:{value:3},uRH:{value:1},uTemp:{value:6500},uJet:{value:.25},uHaze:{value:1},
+    uJit:{value:new THREE.Vector2()},uRmax:{value:70},uRes:{value:new THREE.Vector2(1,1)},uFrame:{value:0}};
+  const frag=SPACE+`
+  uniform float uAsp,uFov,uT,uTilt,uSpin,uDop,uLens,uOff,uA,uRin,uRH,uTemp,uJet,uHaze,uFrame,uRmax;uniform int uSteps;
+  uniform vec3 uCamPos;uniform mat3 uCamRot;uniform vec2 uJit,uRes;varying vec2 vUv;
+  // 흑체 색: Tanner Helland 근사(sRGB) → 선형
+  vec3 bb(float t){t=clamp(t,900.,40000.)/100.;vec3 c;
+    c.r=t<=66.?1.:1.292936*pow(t-60.,-.1332048);
+    c.g=t<=66.?.3900816*log(t)-.6318414:1.1298909*pow(t-60.,-.0755148);
+    c.b=t>=66.?1.:(t<=19.?0.:.5432068*log(t-10.)-1.1962541);
+    return pow(clamp(c,0.,1.),vec3(2.2));}
+  // 얇은 원반 온도 (Shakura–Sunyaev 근사): T ∝ r^-3/4 (1-√(r_in/r))^1/4, 최고점(r≈1.36 r_in)에서 1로 정규화
+  float tprof(float r){float f=pow(r,-.75)*pow(max(1.-sqrt(uRin/r),0.),.25);
+    float fm=pow(uRin*1.3611,-.75)*pow(1.-sqrt(1./1.3611),.25);return f/fm;}
+  float pat(float a,float r,float sd){vec2 q=vec2(cos(a),sin(a))*r;return fbm(vec3(q*.9,r*.35+sd))*.75+fbm(vec3(q*2.6,1.7+sd))*.4;}
+  vec4 disk(vec3 p,vec3 v,vec3 N){
+    vec3 e1=vec3(1.,0.,0.),e2=normalize(cross(N,e1));float r=length(p);float ang=atan(dot(p,e2),dot(p,e1));
+    // 케플러 차등회전 흐름: 두 위상을 교차 블렌딩(flow-map)해 무늬가 끝없이 감기는 문제를 막는다
+    float om=uSpin*1.6/pow(r,1.5),ph=fract(uT*.08),ph2=fract(ph+.5);
+    float n=mix(pat(ang-om*ph*12.5,r,0.),pat(ang-om*ph2*12.5,r,5.3),abs(2.*ph-1.));
+    float rings=.82+.18*sin(r*6.+n*7.);
+    float dens=smoothstep(uRin*.9,uRin*1.12,r)*smoothstep(14.5,7.5,r)*(.25+n)*rings;
+    vec3 vd=normalize(cross(N,p));float beta=min(sqrt(.5/r),.8);float gam=inversesqrt(1.-beta*beta);
+    float D=1./(gam*(1.-beta*dot(vd,-normalize(v))));
+    // 진동수비 g = 도플러 D × 중력 적색편이 √(1 - r_s/r)
+    float g=pow(D*sqrt(max(1.-1./r,.03)),uDop);
+    float T=uTemp*tprof(r);
+    // I_ν/ν³ 불변 → 관측 세기 ∝ g³. 국소 방출은 σT⁴ 대신 (T/Tmax)^2.5로 완화(바깥 원반 가시성)
+    vec3 c=bb(T*g)*pow(g,3.)*pow(T/uTemp,2.5)*1.7;
+    // 얇은 슬랩: 비스듬히 볼수록 광학 깊이 증가 → 가장자리 밝아짐
+    float ci=abs(dot(normalize(v),N));float a=1.-exp(-dens*1.6/max(ci,.1));
+    return vec4(c,clamp(a,0.,.97));}
+  void main(){
+    vec2 uv=vUv+uJit/uRes;
+    vec2 s=((uv-.5)*2.-vec2(uOff,0.))*vec2(uAsp,1.)*tan(uFov*.5);
+    vec3 v=normalize(uCamRot*vec3(s,-1.)),p=uCamPos;
+    vec3 N=vec3(0.,cos(uTilt),sin(uTilt)),J=uA*.5*N;
+    float h2=dot(cross(p,v),cross(p,v));vec4 acc=vec4(0.);vec3 glow=vec3(0.);
+    // 시작점 지터: 스텝 띠무늬를 노이즈로 바꿔 TAA가 평균내게 함
+    p+=v*h13(vec3(gl_FragCoord.xy,uFrame))*clamp(.045*length(p),.012,1.6);
+    float ps=dot(p,N);bool hole=false;
+    for(int i=0;i<480;i++){if(i>=uSteps)break;
+      float r=length(p);if(r<uRH){hole=true;break;}if(r>uRmax)break;
+      float dt=clamp(.045*r,.012,1.6);vec3 rh=p/r;
+      // 슈바르츠실트 광자 궤도 방정식: d²x/dλ² = -1.5 h² x / r⁵
+      v+=-1.5*h2*p/pow(r,5.)*uLens*dt;
+      // 커 근사: 중력자기장 B=(3(J·r̂)r̂−J)/r³, 광자는 2배 → 프레임 끌림으로 그림자가 한쪽으로 납작해짐
+      if(uA>0.)v+=1.4*cross(v,(3.*dot(J,rh)*rh-J)/max(r*r*r,1.6))*uLens*dt;
+      vec3 p0=p;p+=v*dt;
+      float sn=dot(p,N);
+      // 원반 위아래로 부푼 얇은 발광 안개(체적 적분, 두께 H는 반경에 비례해 플레어)
+      float H=.04+.05*r;
+      if(uHaze>0.&&abs(sn)<3.*H&&r>uRin*.85&&r<15.){float z=sn/H,T=uTemp*tprof(r);
+        glow+=(1.-acc.a)*bb(T)*pow(T/uTemp,3.)*exp(-z*z)*dt*.06*uHaze*smoothstep(uRin*.85,uRin*1.2,r);}
+      // 상대론적 제트: 자전축을 따라 좁은 원뿔, 바깥으로 흐르는 노이즈
+      if(uJet>0.){float z=dot(p,N),az=abs(z),rho=length(p-N*z);
+        if(rho<3.&&az>1.){float jw=.05+.045*az;float j=exp(-rho*rho/(jw*jw))*smoothstep(1.2,3.5,az)*exp(-az/9.);
+          float fl=.45+n3(vec3(rho*3.,az*.7-uT*5.,sign(z)*7.));glow+=(1.-acc.a)*vec3(.42,.6,1.)*j*fl*dt*uJet*.45;}}
+      if(sn*ps<0.){vec3 pc=mix(p0,p,ps/(ps-sn));float rr=length(pc);
+        if(rr>uRin*.85&&rr<14.8){vec4 dc=disk(pc,v,N);acc.rgb+=(1.-acc.a)*dc.rgb*dc.a;acc.a+=(1.-acc.a)*dc.a;}}
+      ps=sn;if(acc.a>.985)break;}
+    vec3 bg=hole?vec3(0.):spaceA(normalize(v),.55);
+    gl_FragColor=vec4(acc.rgb+glow+(1.-acc.a)*bg,1.);}`;
+  const VS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+  const ortho=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  const quad=m=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),m);q.frustumCulled=false;const sc=new THREE.Scene();sc.add(q);return sc};
+  const traceMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,fragmentShader:frag});
+  /* TAA 해석: 블랙홀까지 거리의 점으로 이전 프레임 위치를 재투영, 3×3 이웃 min/max로 히스토리 클램프(고스팅 억제) */
+  const R={uCur:{value:null},uHist:{value:null},uAlpha:{value:0},uPrevRot:{value:new THREE.Matrix3()},uPrevPos:{value:new THREE.Vector3()},
+    uRes:U.uRes,uAsp:U.uAsp,uFov:U.uFov,uOff:U.uOff,uCamRot:U.uCamRot,uCamPos:U.uCamPos};
+  const resolveMat=new THREE.ShaderMaterial({uniforms:R,vertexShader:VS,fragmentShader:`
+    uniform sampler2D uCur,uHist;uniform vec2 uRes;uniform float uAlpha,uAsp,uFov,uOff;uniform mat3 uCamRot,uPrevRot;uniform vec3 uCamPos,uPrevPos;varying vec2 vUv;
+    void main(){vec3 c=texture2D(uCur,vUv).rgb;vec2 px=1./uRes;vec3 mn=c,mx=c;
+      for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec3 q=texture2D(uCur,vUv+vec2(x,y)*px).rgb;mn=min(mn,q);mx=max(mx,q);}
+      vec2 tf=vec2(uAsp,1.)*tan(uFov*.5);vec2 s=((vUv-.5)*2.-vec2(uOff,0.))*tf;vec3 d=normalize(uCamRot*vec3(s,-1.));
+      vec3 P=uCamPos+d*length(uCamPos);vec3 q=transpose(uPrevRot)*(P-uPrevPos);
+      float a=uAlpha;vec2 pu=vUv;
+      if(q.z<-1e-3){pu=(q.xy/(-q.z)/tf+vec2(uOff,0.))*.5+.5;}else a=0.;
+      if(any(lessThan(pu,vec2(0.)))||any(greaterThan(pu,vec2(1.))))a=0.;
+      vec3 h=clamp(texture2D(uHist,pu).rgb,mn,mx);gl_FragColor=vec4(mix(c,h,a),1.);}`});
+  const DU={uTex:{value:null},uRes:U.uRes,uSharp:{value:.22}};
+  const dispMat=new THREE.ShaderMaterial({uniforms:DU,vertexShader:VS,fragmentShader:`
+    uniform sampler2D uTex;uniform vec2 uRes;uniform float uSharp;varying vec2 vUv;
+    void main(){vec2 px=1./uRes;vec3 c=texture2D(uTex,vUv).rgb;
+      vec3 b=(texture2D(uTex,vUv+vec2(px.x,0.)).rgb+texture2D(uTex,vUv-vec2(px.x,0.)).rgb+texture2D(uTex,vUv+vec2(0.,px.y)).rgb+texture2D(uTex,vUv-vec2(0.,px.y)).rgb)*.25;
+      gl_FragColor=vec4(max(c+(c-b)*uSharp,0.),1.);}`});
+  const traceScene=quad(traceMat),resolveScene=quad(resolveMat),dispScene=quad(dispMat);
+  const vcam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);vcam.position.set(0,2.6,24);
+  const S=stage(dispScene,ortho,vcam,[.6,.5,.72],{ar:.18});S.vcam=vcam;S.mat=traceMat;
+  S.controls.minDistance=4.5;S.controls.maxDistance=60;S.focusDist=7;S.controls.target.set(0,0,0);
+  const rtO={type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false};
+  const rtCur=new THREE.WebGLRenderTarget(2,2,rtO),rtH=[new THREE.WebGLRenderTarget(2,2,rtO),new THREE.WebGLRenderTarget(2,2,rtO)];
+  let scale=QV.high.bh,hi=0,fresh=true,fi=0;
+  S.resize=()=>{const pr=renderer.getPixelRatio(),w=Math.max(2,Math.round(innerWidth*pr*scale)),h=Math.max(2,Math.round(innerHeight*pr*scale));
+    rtCur.setSize(w,h);rtH[0].setSize(w,h);rtH[1].setSize(w,h);U.uRes.value.set(w,h);fresh=true};
+  const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};
+  /* 커 블랙홀: 사건의 지평선 r+ 와 순행 ISCO (Bardeen–Press–Teukolsky 1972) */
+  function setSpin(a){U.uA.value=a;U.uRH.value=.5*(1+Math.sqrt(1-a*a));
+    const z1=1+Math.cbrt(1-a*a)*(Math.cbrt(1+a)+Math.cbrt(1-a)),z2=Math.sqrt(3*a*a+z1*z1);
+    U.uRin.value=.5*(3+z2-Math.sqrt((3-z1)*(3+z1+2*z2)));fresh=true}
+  const P={spinA:0,temp:6500,tilt:0,spin:1,doppler:1,lens:1,haze:1,jet:.25,taa:true,bloom:.6};
+  S.gui.add(P,'spinA',0,.95,.01).name('스핀 a (커)').onChange(setSpin);
+  S.gui.add(P,'temp',2500,20000,50).name('원반 최고온도 K').onChange(v=>U.uTemp.value=v);
+  S.gui.add(P,'tilt',-.6,.6,.01).name('원반 기울기').onChange(v=>{U.uTilt.value=v;fresh=true});
+  S.gui.add(P,'spin',0,4,.01).name('흐름 속도').onChange(v=>U.uSpin.value=v);
+  S.gui.add(P,'doppler',0,2,.01).name('빔 · 적색편이').onChange(v=>U.uDop.value=v);
+  S.gui.add(P,'lens',0,1.6,.01).name('렌즈 세기').onChange(v=>U.uLens.value=v);
+  S.gui.add(P,'haze',0,3,.01).name('원반 안개').onChange(v=>U.uHaze.value=v);
+  S.gui.add(P,'jet',0,2,.01).name('상대론적 제트').onChange(v=>U.uJet.value=v);
+  S.gui.add(P,'taa').name('시간 누적 AA').onChange(()=>fresh=true);
+  S.gui.add(P,'bloom',0,2.5,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.update=dt=>{S.t+=dt;U.uT.value=S.t;U.uAsp.value=innerWidth/innerHeight;U.uFov.value=vcam.fov*Math.PI/180;
+    vcam.updateMatrixWorld();U.uCamPos.value.copy(vcam.position);U.uCamRot.value.setFromMatrix4(vcam.matrixWorld);
+    fi=(fi+1)%64;U.uFrame.value=fi;const k=fi%8+1;U.uJit.value.set(P.taa?hal(k,2)-.5:0,P.taa?hal(k,3)-.5:0);
+    renderer.setRenderTarget(rtCur);renderer.render(traceScene,ortho);
+    R.uCur.value=rtCur.texture;R.uHist.value=rtH[hi].texture;R.uAlpha.value=P.taa&&!fresh?.86*(1-(fly.on?Math.min(.65,fly.vel.length()/14):0)):0;U.uRmax.value=Math.max(70,vcam.position.length()*1.4);
+    renderer.setRenderTarget(rtH[1-hi]);renderer.render(resolveScene,ortho);renderer.setRenderTarget(null);
+    DU.uTex.value=rtH[1-hi].texture;hi=1-hi;fresh=false;
+    R.uPrevRot.value.copy(U.uCamRot.value);R.uPrevPos.value.copy(U.uCamPos.value)};
+  S.setQuality=q=>{U.uSteps.value=q.steps;scale=q.bh;S.resize()};
+  S.precompile=()=>{renderer.compile(traceScene,ortho);renderer.compile(resolveScene,ortho)};
+  /* 비행: 게임용 중력 a = 8/r² (실제 M보다 강하게 해서 끌려가는 느낌), 지평선 통과 시 재출발 */
+  /* 1단위 = 10태양질량 블랙홀의 r_s ≈ 29.5 km */
+  S.flyCfg={V:1.1,boost:4,acc:.9,R:200,scale:.2,unitM:2.95e4,key:0xffc48a,keyI:2.6};
+  /* 자동 노출: 원반에 가까워질수록 노출을 낮춰 화면이 하얗게 날아가지 않게 */
+  S.exposure=()=>.42+.58*THREE.MathUtils.smoothstep(vcam.position.length(),5,22);
+  S.flyGrav=p=>{const r=Math.max(p.length(),.5);return p.clone().multiplyScalar(-3/(r*r*r))};
+  S.flyHazard=p=>p.length()<U.uRH.value*1.04;
+  S.flyDeath='사건의 지평선을 넘었습니다<br><small style="color:#8d8a9c">이 안에서는 빛도 빠져나올 수 없습니다 · 처음 위치로 돌아갑니다</small>';
+  S.flyInfo=p=>{const r=p.length(),z=r<1.5?'광자구 안쪽 · 위험':r<U.uRin.value?'ISCO 안쪽 · 낙하 구역':r<15?'강착원반 영역':'안전 거리';return `SPIN a* ${U.uA.value.toFixed(2)} · ISCO ${U.uRin.value.toFixed(2)} r_s · r ${r.toFixed(2)} r_s · ${z}`};
+  S.info={eb:'BLACK HOLE',t:'블랙홀',sub:['커 근사 측지선','흑체 · 도플러 · 중력 적색편이']};
+  S.anchors=()=>{const c=vcam.position,up=new THREE.Vector3().setFromMatrixColumn(vcam.matrixWorld,1);
+    const cd=new THREE.Vector3(c.x,0,c.z).normalize(),side=new THREE.Vector3(0,1,0).cross(cd).normalize();
+    const pA=side.clone().multiplyScalar(10.5),vA=new THREE.Vector3(0,1,0).cross(pA);const appr=vA.dot(cd)>0;
+    const a=[['광자 고리',up.clone().multiplyScalar(2.7)],['강착원반 뒷면 · 렌즈 상',up.clone().multiplyScalar(4.8)],['사건의 지평선',new THREE.Vector3()],
+      [appr?'다가오는 쪽 · 청색편이':'멀어지는 쪽 · 적색편이',pA],[appr?'멀어지는 쪽 · 적색편이':'다가오는 쪽 · 청색편이',pA.clone().negate()]];
+    if(P.jet>.05)a.push(['상대론적 제트',new THREE.Vector3(0,Math.cos(P.tilt),Math.sin(P.tilt)).multiplyScalar(9)]);
+    return a};
+  stages.blackhole=S;S.look=LOOKS.blackhole;
+}
+
+/* ───────── 2. 은하 충돌 ───────── */
+{
+  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,2000);camera.position.set(6,34,40);
+  scene.add(bgSphere(PAL_A[0],PAL_A[1],'.22'));
+  const S=stage(scene,camera,null,[1.0,.6,.0],{ar:.2});S.controls.maxDistance=160;S.controls.minDistance=6;
+  const P={speed:3,angle:55,mass:1,time:0,play:true,bloom:1.0};
+  let n=0,pos,vel,col,flag,geo,pts,C,tPeri=35,T_END=110,simT=0,target=0;const DT=.05,EPS2=.09;
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:1},uBurst:{value:0},uT:{value:0}},
+    vertexShader:`uniform float uPx,uBurst,uT;attribute vec3 aCol;attribute float aF;varying vec3 vC;
+    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float tw=.6+.4*sin(uT*3.+aF*91.);float hii=step(.5,aF)*uBurst*tw;
+    vC=aCol*(1.+hii*3.5);gl_PointSize=uPx*(1.+hii*1.8)*(38./-mv.z);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,r);gl_FragColor=vec4(vC*a*a,1.);}`});
+  const coreMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:1}},
+    vertexShader:`uniform float uPx;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=uPx*1100./-mv.z;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.82,.55)*(exp(-r*r*14.)*2.2+exp(-r*5.)*.25),1.);}`});
+  const coreGeo=new THREE.BufferGeometry();coreGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+  const cores=new THREE.Points(coreGeo,coreMat);cores.frustumCulled=false;scene.add(cores);
+  const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
+  function centersInit(){const M1=1,M2=P.mass,M=M1+M2,q=6,r0=18;const v=Math.sqrt(2*M/r0),L=Math.sqrt(2*M*q),vt=L/r0,vr=Math.sqrt(Math.max(v*v-vt*vt,0));
+    const R=[r0,0,0],V=[-vr,0,-vt];return {m:[M1,M2],p:[R.map(x=>-M2/M*x),R.map(x=>M1/M*x)],v:[V.map(x=>-M2/M*x),V.map(x=>M1/M*x)]}}
+  function cAcc(c){const d=[c.p[1][0]-c.p[0][0],c.p[1][1]-c.p[0][1],c.p[1][2]-c.p[0][2]];const r2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2]+EPS2,f=1/(r2*Math.sqrt(r2));return d.map(x=>x*f)}
+  function cStep(c,dt){let a=cAcc(c);for(let k=0;k<3;k++){c.v[0][k]+=.5*dt*a[k]*c.m[1];c.v[1][k]-=.5*dt*a[k]*c.m[0]}
+    for(let g=0;g<2;g++)for(let k=0;k<3;k++)c.p[g][k]+=dt*c.v[g][k];
+    a=cAcc(c);for(let k=0;k<3;k++){c.v[0][k]+=.5*dt*a[k]*c.m[1];c.v[1][k]-=.5*dt*a[k]*c.m[0]}}
+  function build(perGal){
+    C=centersInit();{const c=centersInit();let mn=1e9;for(let i=0;i<3000;i++){cStep(c,DT);const d=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][1]-c.p[0][1],c.p[1][2]-c.p[0][2]);if(d<mn){mn=d;tPeri=(i+1)*DT}}}
+    T_END=tPeri+75;n=perGal*2;pos=new Float32Array(n*3);vel=new Float32Array(n*3);col=new Float32Array(n*3);flag=new Float32Array(n);
+    const ang=P.angle*Math.PI/180;
+    for(let g=0;g<2;g++){const m=C.m[g],ca=g?Math.cos(ang):1,sa=g?Math.sin(ang):0,rad=g?4.6*Math.sqrt(m):5.2;
+      for(let j=0;j<perGal;j++){const i=g*perGal+j;let x,y,z,vx,vy,vz,c;const u=Math.random();
+        if(u<.14){const r=.15+Math.pow(Math.random(),1.5)*1.1,th=Math.random()*6.2832;x=r*Math.cos(th);z=r*Math.sin(th);y=gauss()*.25*r;c=[1,.78,.45];}
+        else{const r=.9+Math.pow(Math.random(),.8)*rad;let th;if(u<.72){th=(Math.random()<.5?0:Math.PI)+Math.log(r)*2.3+gauss()*.28}else th=Math.random()*6.2832;
+          x=r*Math.cos(th);z=r*Math.sin(th);y=gauss()*.06;const b=Math.random();c=u<.72?[.5+.25*b,.65+.2*b,1]:[.85,.8,.75];if(u<.72&&Math.random()<.06)flag[i]=1+Math.random();}
+        const r=Math.hypot(x,z),r2=r*r+EPS2,vc=Math.sqrt(m*r*r/(r2*Math.sqrt(r2)))||0;vx=vc*z/(r||1);vy=0;vz=-vc*x/(r||1);
+        const Y=y*ca-z*sa,Z=y*sa+z*ca,VY=vy*ca-vz*sa,VZ=vy*sa+vz*ca;
+        pos.set([x+C.p[g][0],Y+C.p[g][1],Z+C.p[g][2]],i*3);vel.set([vx+C.v[g][0],VY+C.v[g][1],VZ+C.v[g][2]],i*3);
+        const br=.55+Math.random()*.45;col.set(flag[i]?[1,.32,.7]:c.map(v=>v*br),i*3)}}
+    if(pts){scene.remove(pts);geo.dispose()}
+    geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('aCol',new THREE.BufferAttribute(col,3));geo.setAttribute('aF',new THREE.BufferAttribute(flag,1));
+    pts=new THREE.Points(geo,mat);pts.frustumCulled=false;scene.add(pts);simT=0;target=0;P.time=0;
+  }
+  function kick(dt){const a=C.p[0],b=C.p[1],m0=C.m[0],m1=C.m[1];
+    for(let i=0;i<n;i++){const o=i*3,x=pos[o],y=pos[o+1],z=pos[o+2];
+      let dx=a[0]-x,dy=a[1]-y,dz=a[2]-z,r2=dx*dx+dy*dy+dz*dz+EPS2,f=m0*dt/(r2*Math.sqrt(r2));let ax=dx*f,ay=dy*f,az=dz*f;
+      dx=b[0]-x;dy=b[1]-y;dz=b[2]-z;r2=dx*dx+dy*dy+dz*dz+EPS2;f=m1*dt/(r2*Math.sqrt(r2));vel[o]+=ax+dx*f;vel[o+1]+=ay+dy*f;vel[o+2]+=az+dz*f}}
+  function step(dt){kick(dt*.5);for(let i=0;i<n*3;i++)pos[i]+=vel[i]*dt;cStep(C,dt);kick(dt*.5);simT+=dt}
+  S.gui.add(P,'play').name('재생');
+  S.gui.add(P,'speed',.5,8,.1).name('시간 속도');
+  const tl=S.gui.add(P,'time',0,180,.1).name('타임라인').listen().onChange(v=>{target=Math.min(v,T_END)});
+  S.gui.add(P,'angle',0,180,1).name('충돌 각도').onFinishChange(()=>build(QV[Q.quality].gal));
+  S.gui.add(P,'mass',.3,2,.05).name('질량비 (B/A)').onFinishChange(()=>build(QV[Q.quality].gal));
+  S.gui.add({r:()=>build(QV[Q.quality].gal)},'r').name('처음부터 다시');
+  S.gui.add(P,'bloom',0,2.5,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.update=dt=>{S.t+=dt;mat.uniforms.uT.value=S.t;
+    if(P.play){target+=dt*P.speed;if(target>T_END+4){build(QV[Q.quality].gal)}}
+    tl.max(Math.ceil(T_END));
+    let k=0;const lim=Math.max(2,Math.ceil(P.speed*1.2));while(Math.abs(target-simT)>DT*.5&&k<(P.play?lim:24)){step(target>simT?DT:-DT);k++}
+    if(k){geo.attributes.position.needsUpdate=true}if(P.play)P.time=Math.min(simT,T_END);
+    coreGeo.attributes.position.array.set([...C.p[0],...C.p[1]]);coreGeo.attributes.position.needsUpdate=true;
+    mat.uniforms.uBurst.value=THREE.MathUtils.smoothstep(simT,tPeri-3,tPeri+6)*(1-.6*THREE.MathUtils.smoothstep(simT,tPeri+30,tPeri+70));
+    mat.uniforms.uPx.value=coreMat.uniforms.uPx.value=renderer.getPixelRatio()};
+  S.setQuality=q=>{build(q.gal);S.info.sub[1]=`별 ${(q.gal*2).toLocaleString()}개`;if(cur==='galaxy')setHero()};
+  S.info={eb:'GALAXY MERGER',t:'은하 충돌',sub:['제한 3체 시뮬레이션','별 8만 개']};
+  let tailI=-1,hiiI=-1,lastPick=-9;
+  S.focusDist=9;S.followable=['은하 A 핵','은하 B 핵'];
+  S.anchors=()=>{if(S.t-lastPick>.6){lastPick=S.t;let best=-1,bd=0,bh=-1,bhd=1e9;const mx=(C.p[0][0]+C.p[1][0])/2,mz=(C.p[0][2]+C.p[1][2])/2;
+      for(let k=0;k<2500;k++){const i=(Math.random()*n)|0,o=i*3;const d0=Math.hypot(pos[o]-C.p[0][0],pos[o+1]-C.p[0][1],pos[o+2]-C.p[0][2]),d1=Math.hypot(pos[o]-C.p[1][0],pos[o+1]-C.p[1][1],pos[o+2]-C.p[1][2]);
+        const dm=Math.min(d0,d1);if(dm>bd&&dm<60){bd=dm;best=i}if(flag[i]){const dh=Math.hypot(pos[o]-mx,pos[o+2]-mz);if(dh<bhd){bhd=dh;bh=i}}}
+      tailI=bd>9?best:-1;hiiI=bh}
+    const a=[['은하 A 핵',new THREE.Vector3(...C.p[0])],['은하 B 핵',new THREE.Vector3(...C.p[1])]];
+    if(tailI>=0)a.push(['조석 꼬리',new THREE.Vector3(pos[tailI*3],pos[tailI*3+1],pos[tailI*3+2])]);
+    if(hiiI>=0&&mat.uniforms.uBurst.value>.3)a.push(['HII 영역 · 별 탄생',new THREE.Vector3(pos[hiiI*3],pos[hiiI*3+1],pos[hiiI*3+2])]);return a};
+  S.progress=()=>simT/T_END;
+  /* 1단위 ≈ 5,000광년 */
+  S.flyCfg={V:2.2,boost:5,acc:1.6,R:600,scale:.5,unitM:4.73e19,cross:['은하 횡단(10만 광년)',9.46e20],key:0xcfe0ff,keyI:1.8};
+  S.flyInfo=p=>{const d=Math.min(Math.hypot(p.x-C.p[0][0],p.y-C.p[0][1],p.z-C.p[0][2]),Math.hypot(p.x-C.p[1][0],p.y-C.p[1][1],p.z-C.p[1][2]));const ly=d*5000;return `NEAREST NUCLEUS · ${ly>=1e4?(ly/1e4).toFixed(1)+'만':Math.round(ly).toLocaleString()} 광년`};
+  stages.galaxy=S;S.look=LOOKS.galaxy;
+}
+
+/* ───────── 3. 양자 오비탈 ───────── */
+{
+  const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,2000);camera.position.set(14,9,24);
+  scene.add(bgSphere(PAL_A[0],PAL_A[1],'.18'));
+  const S=stage(scene,camera,null,[.55,.5,.12],{ar:.5});S.controls.minDistance=6;S.controls.maxDistance=80;S.info={sub:[]};
+  const ORB=[['1s',1,0,0],['2s',2,0,0],['2p<sub>z</sub>',2,1,0],['2p<sub>x</sub>',2,1,1],['3s',3,0,0],['3p<sub>z</sub>',3,1,0],['3d<sub>z²</sub>',3,2,0],['3d<sub>xz</sub>',3,2,1],['3d<sub>xy</sub>',3,2,-2],['3d<sub>x²−y²</sub>',3,2,2],['4d<sub>z²</sub>',4,2,0],['4f<sub>z³</sub>',4,3,0],['4f<sub>xyz</sub>',4,3,-2],['4f<sub>y(3x²−y²)</sub>',4,3,-3]];
+  const names=ORB.map(o=>o[0].replace(/<\/?sub>/g,''));
+  const P={orbital:'3d_z²'.replace('_',''),cut:false,bloom:.55};P.orbital=names[6];
+  function lag(k,a,x){if(k===0)return 1;let L0=1,L1=1+a-x;for(let i=1;i<k;i++){const L2=((2*i+1+a-x)*L1-(i+a)*L0)/(i+1);L0=L1;L1=L2}return L1}
+  const Rnl=(n,l,r)=>{const p=2*r/n;return Math.pow(p,l)*Math.exp(-p/2)*lag(n-l-1,2*l+1,p)};
+  function Plm(l,m,x){let pmm=1;if(m>0){const s=Math.sqrt(Math.max(0,(1-x)*(1+x)));let f=1;for(let i=1;i<=m;i++){pmm*=-f*s;f+=2}}
+    if(l===m)return pmm;let p1=x*(2*m+1)*pmm;if(l===m+1)return p1;let pl=0;for(let ll=m+2;ll<=l;ll++){pl=((2*ll-1)*x*p1-(ll+m-1)*pmm)/(ll-m);pmm=p1;p1=pl}return pl}
+  const Phi=(m,f)=>m===0?1:m>0?Math.cos(m*f):Math.sin(-m*f);
+  function cdf(K,a,b,pdf){const c=new Float64Array(K+1);for(let i=0;i<K;i++)c[i+1]=c[i]+pdf(a+(i+.5)*(b-a)/K);const t=c[K];for(let i=0;i<=K;i++)c[i]/=t;
+    return ()=>{const u=Math.random();let lo=0,hi=K;while(hi-lo>1){const md=(lo+hi)>>1;if(c[md]<u)lo=md;else hi=md}return a+(lo+Math.random())*(b-a)/K}}
+  function sample(o,N){const [,n,l,m]=o,am=Math.abs(m),rmax=4*n*n+10;
+    const sr=cdf(4096,0,rmax,r=>r*r*Rnl(n,l,r)**2),st=cdf(2048,0,Math.PI,t=>Plm(l,am,Math.cos(t))**2*Math.sin(t)),sp=cdf(2048,0,2*Math.PI,f=>Phi(m,f)**2);
+    const p=new Float32Array(N*3),c=new Float32Array(N*4),rs=new Float32Array(N),den=new Float32Array(N);let dmax=0,dp=0,dn=0,ip=-1,inn=-1;
+    for(let i=0;i<N;i++){const r=sr(),t=st(),f=sp();const R=Rnl(n,l,r),A=Plm(l,am,Math.cos(t)),B=Phi(m,f);const st_=Math.sin(t);
+      p[i*3]=r*st_*Math.cos(f);p[i*3+1]=r*Math.cos(t);p[i*3+2]=r*st_*Math.sin(f);rs[i]=r;
+      const d=(R*A*B)**2;den[i]=d;if(d>dmax)dmax=d;c[i*4+3]=R*A*B>=0?1:-1;if(c[i*4+3]>0){if(d>dp){dp=d;ip=i}}else if(d>dn){dn=d;inn=i}}
+    const sorted=Array.from(rs).sort((a,b)=>a-b);const sc=9/sorted[Math.floor(N*.93)];
+    for(let i=0;i<N;i++){p[i*3]*=sc;p[i*3+1]*=sc;p[i*3+2]*=sc;const b=Math.pow(den[i]/dmax,.28);
+      const pos=c[i*4+3]>0;c[i*4]=pos?.15*b+.05:1*b+.08;c[i*4+1]=pos?.85*b+.08:.22*b+.04;c[i*4+2]=pos?1*b+.12:.75*b+.1;c[i*4+3]=b}
+    return {p,c,ip,inn}}
+  let N=0,geo,pts,cur,mix=1;
+  const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uMix:{value:1},uPx:{value:1},uCut:{value:0},uT:{value:0}},
+    vertexShader:`uniform float uMix,uPx,uCut,uT;attribute vec3 aA,aB;attribute vec4 cA,cB;attribute float aR;varying vec3 vC;
+    void main(){float e=smoothstep(0.,1.,uMix);vec3 p=mix(aA,aB,e);float w=sin(3.14159*e);
+      float an=w*(aR-.5)*3.;p.xz=mat2(cos(an),-sin(an),sin(an),cos(an))*p.xz;p*=1.+w*.35*aR;
+      vec4 c=mix(cA,cB,e);vC=c.rgb*(.55+.45*sin(uT*1.3+aR*40.)*.3+.45);
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=uPx*(.7+c.a*1.1)*(26./-mv.z);
+      if(uCut>.5&&p.x>0.)gl_PointSize=0.;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(vC*smoothstep(.5,.0,r)*.55,1.);}`});
+  function alloc(n){N=n;if(pts){scene.remove(pts);geo.dispose()}geo=new THREE.BufferGeometry();
+    for(const [k,s] of[['aA',3],['aB',3],['cA',4],['cB',4]])geo.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*s),s));
+    const r=new Float32Array(n);for(let i=0;i<n;i++)r[i]=Math.random();geo.setAttribute('aR',new THREE.BufferAttribute(r,1));
+    geo.setAttribute('position',geo.attributes.aB);pts=new THREE.Points(geo,mat);pts.frustumCulled=false;scene.add(pts)}
+  function setOrb(name,instant){const o=ORB[names.indexOf(name)]||ORB[6];const s=sample(o,N);
+    const A=geo.attributes.aA,B=geo.attributes.aB,CA=geo.attributes.cA,CB=geo.attributes.cB;const e=THREE.MathUtils.smoothstep(mix,0,1);
+    for(let i=0;i<N*3;i++)A.array[i]=A.array[i]+(B.array[i]-A.array[i])*e;for(let i=0;i<N*4;i++)CA.array[i]=CA.array[i]+(CB.array[i]-CA.array[i])*e;
+    B.array.set(s.p);CB.array.set(s.c);if(instant){A.array.set(s.p);CA.array.set(s.c)}
+    [A,B,CA,CB].forEach(a=>a.needsUpdate=true);geo.computeBoundingSphere();mix=instant?1:0;cur=o;
+    lobes=[s.ip,s.inn].map(i=>i<0?null:new THREE.Vector3(s.p[i*3],s.p[i*3+1],s.p[i*3+2]));
+    S.info.sub=[o[0],`n = ${o[1]} · l = ${o[2]} · m = ${o[3]}`];if(cur==='orbital')setHero()}
+  let lobes=[];
+  const nuc=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(3),3)),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:1}},
+    vertexShader:`uniform float uPx;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=uPx*260./-mv.z;gl_Position=projectionMatrix*mv;}`,
+    fragmentShader:`void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.,.85,.7)*(exp(-r*r*40.)*3.+exp(-r*6.)*.3),1.);}`}));
+  nuc.frustumCulled=false;scene.add(nuc);
+  S.gui.add(P,'orbital',names).name('오비탈').onChange(v=>setOrb(v));
+  S.gui.add(P,'cut').name('단면 보기').onChange(v=>mat.uniforms.uCut.value=v?1:0);
+  S.gui.add(P,'bloom',0,2.5,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  S.update=dt=>{S.t+=dt;mat.uniforms.uT.value=S.t;if(mix<1){mix=Math.min(1,mix+dt/1.6)}mat.uniforms.uMix.value=mix;mat.uniforms.uPx.value=nuc.material.uniforms.uPx.value=renderer.getPixelRatio()};
+  S.setQuality=q=>{alloc(q.orb);setOrb(P.orbital,true)};
+  S.focusDist=8;S.info.eb='HYDROGEN ORBITAL';S.info.t='양자 오비탈';
+  S.anchors=()=>{if(mix<.75)return [['원자핵',new THREE.Vector3()]];const a=[['원자핵',new THREE.Vector3()]];if(lobes[0])a.push(['+ 위상 · 시안',lobes[0]]);if(lobes[1])a.push(['− 위상 · 마젠타',lobes[1]]);return a};
+  /* 1단위 ≈ 보어 반경 2개 ≈ 0.1 nm (비행사도 원자 크기로 축소) */
+  S.flyCfg={V:1.1,boost:3,acc:.9,R:300,scale:.35,unitM:1.06e-10,key:0x9ff0ff,keyI:1.7};
+  S.flyInfo=p=>`NUCLEUS · ${(p.length()*.106).toFixed(2)} nm · ${P.orbital}`;
+  stages.orbital=S;S.look=LOOKS.orbital;
+}
+
+/* ───────── 4. 웜홀 ───────── */
+{
+  const U={...NEBU,uOff:{value:0},uAsp:{value:1},uFov:{value:1.2},uCamRot:{value:new THREE.Matrix3()},uT:{value:0},uMode:{value:0},uD:{value:40},uTun:{value:0},uFlash:{value:0},uK:{value:1},uSpd:{value:1}};
+  const frag=SPACE+`
+  uniform float uAsp,uFov,uT,uMode,uD,uTun,uFlash,uK,uSpd,uOff;uniform mat3 uCamRot;varying vec2 vUv;
+  vec3 rot(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a));}
+  vec3 uniA(vec3 d){return spaceA(d,.55);}
+  vec3 uniB(vec3 d){vec3 c=spaceB(d.zxy,1.1);
+    float g=max(dot(d,normalize(vec3(.3,.15,-1.))),0.);c+=vec3(1.,.6,.35)*pow(g,90.)*3.+vec3(1.,.35,.5)*pow(g,8.)*.25;return c;}
+  vec3 tunnel(vec3 d,float off){float rxy=length(d.xy);if(rxy<1e-4)rxy=1e-4;float z=-d.z/rxy;
+    float an=atan(d.y,d.x)+z*.06*sin(uT*.7);float v=z*.35+uT*6.*uSpd+off;
+    float gu=abs(fract(an/6.2832*14.)-.5),gv=abs(fract(v)-.5);
+    float grid=smoothstep(.06,.0,gu)*.6+smoothstep(.05,.0,gv)*.9;
+    float st=pow(n3(vec3(an*7.,v*.15,1.)),6.)*6.;
+    vec3 c=mix(vec3(.2,.6,1.),vec3(1.,.3,.8),.5+.5*sin(an*2.+v*.2));c=mix(c,vec3(1.,.55,.25),uTun);
+    return (c*grid+vec3(.8,.9,1.)*st)*exp(-z*.035)*1.2;}
+  void main(){
+    vec2 s=((vUv-.5)*2.-vec2(uOff,0.))*vec2(uAsp,1.)*tan(uFov*.5);vec3 d=normalize(uCamRot*vec3(s,-1.));
+    vec3 col;vec3 w=vec3(0.,0.,-1.);float R=3.;
+    if(uMode<.5){float D=max(uD,R+.01);float al=acos(clamp(dot(d,w),-1.,1.));float be=asin(R/D);
+      vec3 ax=cross(w,d);float la=length(ax);ax=la>1e-5?ax/la:vec3(0.,1.,0.);
+      if(al<be){float f=al/be;vec3 db=rot(w,ax,f*3.14159*uK);db=rot(db,w,(1.-f)*1.5+uT*.1);
+        col=uniB(db)*(.8+.6*f)+vec3(.8,.85,1.)*exp(-pow((1.-f)*14.,2.))*1.6;}
+      else{float del=min(uK*be*be/max(al,1e-3),al*.98);col=uniA(rot(d,ax,-del));
+        col+=vec3(.6,.75,1.)*exp(-pow((al/be-1.)*9.,2.))*.6;}}
+    else if(uMode<1.5){col=vec3(0.);for(int i=0;i<6;i++)col+=tunnel(d,-float(i)*.06*uSpd);col/=6.;
+      float core=pow(max(-d.z,0.),40.);col+=mix(vec3(.6,.8,1.),uniB(d)*2.+vec3(1.,.6,.4),uTun)*core*2.5;
+      float rr=length(s);col*=1.+rr*.4;}
+    else{col=uniB(d);}
+    col+=uFlash*vec3(1.,.95,.9);gl_FragColor=vec4(col,1.);}`;
+  const S=quadStage(frag,U,[.9,.5,.6],new THREE.Vector3(0,0,1),{ar:0});
+  S.controls.enableZoom=false;S.controls.rotateSpeed=-.35;S.controls.autoRotate=false;S.controls.target.set(0,0,0);
+  const P={speed:1,warp:1,bloom:.9};let seq=0;
+  S.gui.add(P,'speed',.3,3,.01).name('비행 속도').onChange(v=>U.uSpd.value=v);
+  S.gui.add(P,'warp',0,2,.01).name('왜곡 강도').onChange(v=>U.uK.value=v);
+  S.gui.add({r:()=>{seq=0}},'r').name('시퀀스 다시 시작');
+  S.gui.add(P,'bloom',0,2.5,.01).name('블룸').onChange(v=>S.bloomPass.strength=v);
+  const ss=THREE.MathUtils.smoothstep;
+  S.fpv=true;S.fovT=1.2;
+  S.update=dt=>{S.t+=dt;seq=(seq+dt*P.speed*(S.mult||1))%20;U.uFov.value+=(S.fovT-U.uFov.value)*Math.min(1,dt*3);S.vcam.fov=U.uFov.value*180/Math.PI;S.vcam.updateProjectionMatrix();U.uT.value=S.t;U.uAsp.value=innerWidth/innerHeight;
+    const R=3;let mode,fl=0;
+    if(seq<9){mode=0;U.uD.value=R+(42-R)*Math.pow(1-seq/9,1.8);fl=ss(seq,8.3,9)*.9;}
+    else if(seq<14.5){mode=1;U.uTun.value=ss(seq,11.5,14.5);fl=(1-ss(seq,9,9.6))*.9+ss(seq,13.8,14.5);}
+    else{mode=2;fl=1-ss(seq,14.5,15.6);fl+=ss(seq,19.3,20)*.6;}
+    U.uMode.value=mode;U.uFlash.value=fl;
+    if(!reduce&&!S.drag){const a=S.t*.12;S.vcam.position.set(Math.sin(a)*.08,Math.sin(a*.7)*.05,1).normalize();}
+    S.vcam.lookAt(0,0,0);S.vcam.updateMatrixWorld();U.uCamRot.value.setFromMatrix4(S.vcam.matrixWorld)};
+  S.controls.addEventListener('start',()=>{S.drag=true});
+  S.info={eb:'WORMHOLE TRANSIT',t:'웜홀',sub:['구형 렌즈 셰이더','20초 통과 시퀀스']};
+  S.anchors=()=>{const c=S.vcam.position,m=U.uMode.value,P3=(x,y,z)=>c.clone().add(new THREE.Vector3(x,y,z));
+    if(m<.5){const D=U.uD.value,b=Math.asin(Math.min(3/D,.99));return [['웜홀 입구 · 반대편 우주',P3(0,0,-D)],['아인슈타인 링',P3(Math.sin(b)*10*.72,Math.sin(b)*10*.72,-Math.cos(b)*10)]]}
+    if(m<1.5)return [['시공간 격자',P3(1.1,.35,-2.4)],['출구',P3(0,0,-40)]];
+    return [['우주 B의 항성',P3(.3*30,.15*30,-30)],['새로운 성운',P3(-14,-6,-30)]]};
+  S.progress=()=>seq/20;
+  S.flyCfg={scale:.22,key:0xffd6f0,keyI:1.9};
+  S.flyInfo=()=>['웜홀 입구로 접근 중','웜홀 목 통과 중','우주 B 도착'][Math.round(U.uMode.value)]+' · 추진·부스트로 통과 속도 조절';
+  stages.wormhole=S;S.look=LOOKS.wormhole;
+}
+
+/* ── 품질, 탭, 루프 ── */
+const names=['blackhole','galaxy','orbital','wormhole'];
+function applyQuality(){const q=QV[Q.quality];renderer.setPixelRatio(q.pr);
+  for(const n of names){const s=stages[n];s.composer.setPixelRatio(q.pr);s.composer.setSize(innerWidth,innerHeight);s.setQuality&&s.setQuality(q)}}
+for(const n of names){const s=stages[n];s.gui.add(Q,'quality',{'높음':'high','보통':'medium','낮음':'low'}).name('품질').listen().onChange(applyQuality)}
+let cur='blackhole';
+/* 장면 전환: 이전 장면 마지막 프레임을 캡처해, 블루노이즈 계열 임계값 마스크로 픽셀 단위 교체 (반투명 블렌딩 없음) */
+const ovCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),ovU={tSnap:{value:null},uP:{value:1}},ovScene=new THREE.Scene();
+{const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:ovU,depthTest:false,depthWrite:false,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:NOISE+`uniform sampler2D tSnap;uniform float uP;varying vec2 vUv;
+  void main(){float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   float th=ign*.45+n3(vec3(vUv*vec2(9.,5.),2.))*.25+length(vUv-.5)*.6,p=uP*1.32;if(th<p)discard;
+   vec3 c=texture2D(tSnap,vUv).rgb+vec3(.71,.42,1.)*smoothstep(.06,0.,th-p)*.8*(1.-uP);gl_FragColor=vec4(c,1.);}`}));q.frustumCulled=false;ovScene.add(q)}
+let snapTex=null,pending=null,started=false;const trans={t:1},dbs=new THREE.Vector2();
+function capture(){renderer.getDrawingBufferSize(dbs);if(!snapTex||snapTex.image.width!==dbs.x||snapTex.image.height!==dbs.y){snapTex&&snapTex.dispose();snapTex=new THREE.FramebufferTexture(dbs.x,dbs.y)}
+  renderer.copyFramebufferToTexture(new THREE.Vector2(0,0),snapTex);ovU.tSnap.value=snapTex}
+function applyLook(s){const L=s.look,u=s.fp.uniforms;u.uSh.value.set(...L.sh);u.uHi.value.set(...L.hi);u.uSat.value=L.sat;u.uDirt.value=L.dirt;u.uAsp.value=innerWidth/innerHeight;
+  u.uCA.value=L.ca+(fly.on?fly.b*2.2:0);u.uRad.value=fly.on&&!reduce?fly.b*.7:0}
+const fly={on:false,keys:{},vel:new THREE.Vector3(),av:new THREE.Vector3(),q:new THREE.Quaternion(),b:0,energy:1,mult:1,dead:0,fov0:50,stick:null,stage:null};
+let panel=false;
+function setHero(){const s=stages[cur],i=names.indexOf(cur)+1;$('eb').innerHTML=`CASE 0${i} <i>/</i> ${s.info.eb}`;$('ttl').textContent=s.info.t;
+  $('sub').innerHTML=s.info.sub.map(x=>`<span>${x}</span>`).join('');$('pg').textContent='0'+i}
+function show(nm){if(!stages[nm])nm='blackhole';if(started&&nm!==cur){pending=nm;return}doShow(nm)}
+function doShow(nm){if(fly.on)exitFlight();cur=nm;
+  $('flyBtn').textContent='';$('flyBtn').append('우주비행사로 출발',Object.assign(document.createElement('kbd'),{textContent:'F'}));
+  for(const n of names){$('t-'+n).setAttribute('aria-selected',n===nm);stages[n].gui.domElement.style.display=n===nm&&panel?'':'none';stages[n].controls.enabled=n===nm}
+  setHero();lblPool.forEach(l=>{l.style.opacity=0;l.style.pointerEvents='none'});if(stages[nm].home)homeBtn()}
+$('gear').addEventListener('click',()=>{panel=!panel;$('gear').setAttribute('aria-pressed',panel);$('gear').setAttribute('aria-label',panel?'파라미터 패널 닫기':'파라미터 패널 열기');show(cur)});
+/* 주석 라벨: 3D 앵커를 화면에 투영해 오른쪽 열의 라벨과 가는 선으로 잇는다 */
+const ann=$('ann'),lblPool=[],tmpV=new THREE.Vector3();
+function annotate(){if(fly.on)return;const s=stages[cur],W=innerWidth,H=innerHeight;const list=s.anchors?s.anchors():[];const cam=s.vcam||s.camera;
+  const items=[];for(const [t,p] of list){tmpV.copy(p).project(cam);if(tmpV.z>1||Math.abs(tmpV.x)>1.1||Math.abs(tmpV.y)>1.1)continue;items.push({t,x:(tmpV.x*.5+.5)*W,y:(-tmpV.y*.5+.5)*H})}
+  items.sort((a,b)=>a.y-b.y);const gap=W<700?22:30,top=W<700?H*.42:96,bot=H-(W<700?90:110);let ly=top-gap;
+  for(const it of items){it.ly=Math.min(Math.max(it.y,ly+gap),bot);ly=it.ly}
+  for(let k=items.length-1;k>0;k--)if(items[k-1].ly>items[k].ly-gap)items[k-1].ly=items[k].ly-gap;
+  let svg='';const R=W<700?14:36;
+  items.forEach((it,k)=>{let l=lblPool[k];if(!l){l=document.createElement('div');l.className='lbl';$('lbls').appendChild(l);lblPool[k]=l}
+    if(l.textContent!==it.t)l.textContent=it.t;l.style.opacity=1;l.style.pointerEvents='auto';l.style.right=R+'px';l.style.top=it.ly+'px';
+    const lx=W-R-l.offsetWidth-10;const ex=Math.min(it.x,lx-8);
+    svg+=`<path d="M${it.x.toFixed(1)} ${it.y.toFixed(1)} L${(ex+(lx-ex)*.35).toFixed(1)} ${it.ly.toFixed(1)} L${lx.toFixed(1)} ${it.ly.toFixed(1)}" stroke="rgba(255,255,255,.32)" fill="none" stroke-width="1"/><circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="2.6" fill="#b56cff"/><circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="7" fill="none" stroke="rgba(181,108,255,.45)"/>`});
+  for(let k=items.length;k<lblPool.length;k++){lblPool[k].style.opacity=0;lblPool[k].style.pointerEvents='none'}ann.innerHTML=svg;
+  names.forEach(n=>{const b=$('t-'+n).firstElementChild;const st=stages[n];b.style.width=n===cur?((st.progress?Math.min(1,st.progress()):1)*100)+'%':'0%'})}
+for(const n of names)$('t-'+n).addEventListener('click',()=>{if(location.hash!=='#'+n)location.hash=n;else show(n)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);for(const n of names){const s=stages[n];s.composer.setSize(innerWidth,innerHeight);s.resize&&s.resize();
+  const c=s.vcam||s.camera;c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix()}layout()});
+function layout(){const W=innerWidth,H=innerHeight,d=W>900?W*.15:0;
+  for(const n of names){const s=stages[n],c=s.vcam||s.camera;if(d)c.setViewOffset(W,H,-d,0,W,H);else c.clearViewOffset();if(s.mat)s.mat.uniforms.uOff.value=2*d/W}}
+layout();
+applyQuality();show(location.hash.slice(1)||'blackhole');
+/* ── 클릭 확대 이동 ── */
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+for(const n of names){const s=stages[n],c=s.vcam||s.camera;s.home={p:c.position.clone(),t:s.controls.target.clone()}}
+function homeBtn(){$('home').style.display=stages[cur].zoomed?'block':'none'}
+function flyTo(s,t1,dist){const c=s.vcam||s.camera;const dir=c.position.clone().sub(s.controls.target).normalize();
+  s.fly={k:0,p0:c.position.clone(),t0:s.controls.target.clone(),t1:t1.clone(),p1:t1.clone().add(dir.multiplyScalar(dist))};s.controls.autoRotate=false;s.zoomed=true;homeBtn()}
+function lookFpv(s,d){s.vcam.position.copy(d).normalize().negate();s.drag=true;s.fovT=Math.max(.35,s.fovT*.6);s.zoomed=true;homeBtn()}
+function goHome(){const s=stages[cur];s.follow=null;s.zoomed=false;homeBtn();if(s.fpv){s.fovT=1.2;return}
+  const c=s.vcam||s.camera;s.fly={k:0,p0:c.position.clone(),t0:s.controls.target.clone(),t1:s.home.t.clone(),p1:s.home.p.clone(),home:true}}
+function stepFly(s,dt){const c=s.vcam||s.camera;
+  if(s.fly){if(s.fly.st==null)s.fly.st=performance.now();s.fly.k=Math.min(1,(performance.now()-s.fly.st)/1300);const e=ease(s.fly.k);c.position.lerpVectors(s.fly.p0,s.fly.p1,e);s.controls.target.lerpVectors(s.fly.t0,s.fly.t1,e);
+    if(s.fly.k>=1){if(s.fly.home)s.controls.autoRotate=!reduce;s.fly=null}}
+  else if(s.follow&&s.anchors){const a=s.anchors().find(x=>x[0]===s.follow);if(a){const d=a[1].clone().sub(s.controls.target).multiplyScalar(Math.min(1,dt*4));s.controls.target.add(d);c.position.add(d)}}}
+const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
+function clickAt(x,y){const s=stages[cur],c=s.vcam||s.camera;pt.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(pt,c);
+  if(s.fpv){lookFpv(s,ray.ray.direction);return}
+  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(c.getWorldDirection(new THREE.Vector3()),s.controls.target),hit=new THREE.Vector3();
+  if(ray.ray.intersectPlane(plane,hit)){s.follow=null;flyTo(s,hit,Math.max(s.controls.minDistance*1.15,c.position.distanceTo(s.controls.target)*.5))}}
+function focusLabel(t){const s=stages[cur],a=s.anchors&&s.anchors().find(x=>x[0]===t);if(!a)return;
+  if(s.fpv){lookFpv(s,a[1].clone().sub(s.vcam.position));return}
+  flyTo(s,a[1],s.focusDist||8);s.follow=s.followable&&s.followable.includes(t)?t:null}
+let downP=null,downT=0,lastClick=0,clickTimer;
+canvas.addEventListener('pointerdown',e=>{downP=[e.clientX,e.clientY];downT=performance.now()});
+canvas.addEventListener('pointerup',e=>{if(fly.on)return;if(!downP||Math.hypot(e.clientX-downP[0],e.clientY-downP[1])>6||performance.now()-downT>400)return;
+  const now=performance.now();if(now-lastClick<320){clearTimeout(clickTimer);lastClick=0;goHome();return}
+  lastClick=now;const x=e.clientX,y=e.clientY;clickTimer=setTimeout(()=>clickAt(x,y),260)});
+$('lbls').addEventListener('click',e=>{const l=e.target.closest('.lbl');if(l)focusLabel(l.textContent)});
+$('home').addEventListener('click',goHome);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!fly.on)goHome()});
+canvas.addEventListener('wheel',e=>{if(fly.on)return;const s=stages[cur];if(s.fpv){s.fovT=Math.min(1.6,Math.max(.35,s.fovT*(e.deltaY>0?1.1:.9)));s.zoomed=s.fovT<1.15;homeBtn()}},{passive:true});
+/* ── 우주비행사 비행: 제트팩 관성 비행, 3인칭 추적 카메라, 실제 속도는 광속 미만으로 환산 ── */
+const warp=$('warp'),wctx=warp.getContext('2d'),stickEl=$('stick'),spdEl=$('spd'),spdBar=$('spdBar'),enBar=$('enBar'),hInfo=$('hInfo'),boEl=$('bo'),tlEl=$('tl'),crEl=$('cross'),gamEl=$('gam');
+const tq=new THREE.Quaternion(),tq2=new THREE.Quaternion(),te=new THREE.Euler(),tm=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0),fwd=new THREE.Vector3(),avT=new THREE.Vector3(),upV=new THREE.Vector3(),dCam=new THREE.Vector3(),lookT=new THREE.Vector3(),tv=new THREE.Vector3();
+const CAMOFF=new THREE.Vector3(0,.8,2.8),LOOK=new THREE.Vector3(0,.5,-3);
+fly.pos=new THREE.Vector3();fly.tp=true;fly.t=0;
+const streaks=Array.from({length:90},()=>({a:Math.random()*6.2832,r:Math.random(),w:.5+Math.random()}));
+function sizeWarp(){warp.width=innerWidth;warp.height=innerHeight}
+addEventListener('resize',sizeWarp);
+function lookQ(p,t,q,up=UP){tm.lookAt(p,t,up);return q.setFromRotationMatrix(tm)}
+function fmtT(sec){const y=sec/3.156e7;
+  if(y>=1e8)return (y/1e8).toFixed(1)+'억 년';if(y>=1e4)return (y/1e4).toFixed(1)+'만 년';if(y>=1)return Math.round(y).toLocaleString()+'년';
+  if(sec>=86400)return (sec/86400).toFixed(1)+'일';if(sec>=3600)return (sec/3600).toFixed(1)+'시간';if(sec>=60)return (sec/60).toFixed(1)+'분';if(sec>=1)return sec.toFixed(1)+'초';
+  if(sec>=1e-3)return (sec*1e3).toFixed(2)+' ms';if(sec>=1e-6)return (sec*1e6).toFixed(2)+' μs';if(sec>=1e-9)return (sec*1e9).toFixed(2)+' ns';
+  const e=Math.floor(Math.log10(sec));return (sec/10**e).toFixed(1)+'×10'+String(e).replace(/-?\d/g,d=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(d)])+'초'}
+function setPov(){const s=stages[fly.stage];s.ap.enabled=fly.on;astro.visible=fly.tp;dust.visible=fly.on;$('pov').textContent=(fly.tp?'1인칭':'3인칭')+' · V'}
+function enterFlight(){const s=stages[cur],c=s.vcam||s.camera,cf=s.flyCfg;
+  Object.assign(fly,{on:true,stage:cur,b:0,energy:1,mult:1,dead:0,stick:null,keys:{}});fly.vel.set(0,0,0);fly.av.set(0,0,0);
+  s.fly=null;s.follow=null;s.zoomed=false;s.controls.enabled=false;s.controls.autoRotate=false;
+  if(!s.fpv){c.clearViewOffset();if(s.mat)s.mat.uniforms.uOff.value=0;fly.fov0=c.fov;fly.q.copy(c.quaternion);
+    fly.pos.copy(c.position).sub(tv.copy(CAMOFF).multiplyScalar(cf.scale).applyQuaternion(fly.q))}
+  AP.key.color.set(cf.key);AP.key.intensity=cf.keyI;astroEnv(cur==='wormhole'?NEB_B:NEB_A);dInit=false;
+  document.activeElement&&document.activeElement.blur();document.body.classList.add('flying');sizeWarp();setPov();homeBtn()}
+function exitFlight(){if(!fly.on)return;const s=stages[fly.stage],c=s.vcam||s.camera;fly.on=false;fly.keys={};fly.stick=null;stickEl.style.display='none';s.ap.enabled=false;
+  document.body.classList.remove('flying');boEl.classList.remove('on');s.mult=1;wctx.clearRect(0,0,warp.width,warp.height);
+  document.querySelectorAll('#hBtns button').forEach(b=>b.classList.remove('on'));
+  s.controls.enabled=true;if(!s.fpv){c.fov=fly.fov0;c.updateProjectionMatrix();layout();s.controls.target.copy(s.home.t)}goHome()}
+function respawn(s){const c=s.vcam||s.camera;lookQ(s.home.p,s.home.t,fly.q);c.position.copy(s.home.p);c.quaternion.copy(fly.q);
+  fly.pos.copy(s.home.p).sub(tv.copy(CAMOFF).multiplyScalar(s.flyCfg.scale).applyQuaternion(fly.q));fly.vel.set(0,0,0);fly.av.set(0,0,0)}
+function poseAstro(s,dt,th){const sc=s.flyCfg.scale,k=Math.min(1,dt*3),t=fly.t,L=(o,ax,v)=>{o.rotation[ax]+=(v-o.rotation[ax])*k};
+  astro.scale.setScalar(sc);
+  const push=Math.max(th,0)*.25+fly.b*.85;
+  L(aBody,'x',-(.1+push));
+  L(AP.aL,'x',.3-fly.b*.9+Math.sin(t*1.1)*.08);L(AP.aR,'x',.3-fly.b*.9+Math.sin(t*1.1+1.7)*.08);
+  L(AP.aL,'z',-.38+fly.b*.25);L(AP.aR,'z',.38-fly.b*.25);
+  L(AP.lL,'x',-.12-fly.b*.25+Math.sin(t*.9)*.07);L(AP.lR,'x',.05-fly.b*.25+Math.sin(t*.9+2)*.07);
+  L(AP.lL,'z',-.08);L(AP.lR,'z',.08);
+  const f=s.fpv?Math.min(1.6,(fly.mult-1)*.3):Math.max(th,0)*.55+fly.b*1.1;
+  AP.fl.forEach(m=>{m.rotation.x=-aBody.rotation.x;m.visible=f>.03;m.scale.set(1,1,Math.max(.01,f*(.82+Math.random()*.36)))});
+  AP.led.material.color.setRGB(1.6,.7,3.2).multiplyScalar(.4+.6*(Math.sin(t*4)>0));
+  /* 조명: 장면의 광원(블랙홀·은하핵·원자핵)에서 비행사 쪽으로 */
+  const src=s.fpv?tv.copy(astro.position).add(fwd.clone().multiplyScalar(5)):tv.set(0,0,0);
+  AP.key.position.copy(astro.position).add(src.sub(astro.position).normalize().multiplyScalar(5));
+  const c=s.vcam||s.camera;c.getWorldDirection(fwd);AP.rim.position.copy(astro.position).addScaledVector(fwd,4).add(upV.set(0,2.5,0))}
+function stepShip(s,dt){const k=fly.keys,c=s.vcam||s.camera,cf=s.flyCfg,cl=v=>Math.max(-1,Math.min(1,v));fly.t+=dt;
+  if(fly.dead>0){const was=fly.dead;fly.dead-=dt;if(was>1&&fly.dead<=1){respawn(s);boEl.classList.remove('on')}c.updateMatrixWorld();return}
+  const boosting=!!(k.ShiftLeft||k.ShiftRight||k.boost)&&fly.energy>.02;
+  let th=(k.KeyW||k.thrust?1:0)-(k.KeyS?1:0);if(boosting)th=1;const brake=!!(k.Space||k.brake);
+  fly.energy=boosting?Math.max(0,fly.energy-dt*.18):Math.min(1,fly.energy+dt*.1);
+  fly.b+=((boosting?1:0)-fly.b)*Math.min(1,dt*(boosting?2:1.2));
+  let frac,beta=0;
+  if(s.fpv){ /* 웜홀: 추진·부스트가 통과 연출 속도를 바꾸고, 비행사는 카메라 앞에서 함께 날아간다 */
+    const tgt=brake?.3:1+(th>0?1.2:0)+fly.b*3.5;fly.mult+=(tgt-fly.mult)*Math.min(1,dt*1.5);s.mult=fly.mult;frac=Math.min(1,(fly.mult-.3)/5.4);
+    c.getWorldDirection(fwd);upV.setFromMatrixColumn(c.matrixWorld,1);
+    astro.position.copy(c.position).addScaledVector(fwd,1.05).addScaledVector(upV,-.26+Math.sin(fly.t*1.3)*.012);astro.quaternion.copy(c.quaternion);
+    tlEl.textContent=`TEMPORAL RATE · 통과 연출 ×${fly.mult.toFixed(1)}`;crEl.textContent='';gamEl.textContent='웜홀 내부 · 거리 개념이 달라짐';spdEl.textContent='×'+fly.mult.toFixed(1);$('spdU').textContent='배속';
+  }else{
+    let yaw=0,pitch=0,roll=0;
+    if(fly.stick){yaw-=cl((fly.stick.x-fly.stick.x0)/110)*1.1;pitch-=cl((fly.stick.y-fly.stick.y0)/110)*.85}
+    if(k.ArrowLeft||k.KeyA)yaw+=.9;if(k.ArrowRight||k.KeyD)yaw-=.9;if(k.ArrowUp)pitch+=.75;if(k.ArrowDown)pitch-=.75;if(k.KeyQ)roll+=1;if(k.KeyE)roll-=1;
+    fly.av.lerp(avT.set(pitch,yaw,roll),1-Math.exp(-dt*3.5));
+    fly.q.multiply(tq.setFromEuler(te.set(fly.av.x*dt,fly.av.y*dt,fly.av.z*dt,'YXZ'))).normalize();
+    fwd.set(0,0,-1).applyQuaternion(fly.q);
+    fly.vel.addScaledVector(fwd,th*cf.acc*(boosting?3.5:1)*dt);
+    if(s.flyGrav)fly.vel.addScaledVector(s.flyGrav(fly.pos),dt);
+    fly.vel.multiplyScalar(Math.exp(-(brake?2:th?.05:.12)*dt));
+    const vmax=cf.V*(1+(cf.boost-1)*fly.b),sp=fly.vel.length();if(sp>vmax)fly.vel.multiplyScalar(Math.max(vmax/sp,Math.exp(-1.2*dt)));
+    fly.pos.addScaledVector(fly.vel,dt);if(fly.pos.length()>cf.R)fly.pos.setLength(cf.R);
+    /* 비행사 자세: 진행 방향 + 선회 시 몸 기울임 + 둥실 */
+    upV.set(0,1,0).applyQuaternion(fly.q);
+    astro.position.copy(fly.pos).addScaledVector(upV,Math.sin(fly.t*1.3)*.03*cf.scale);
+    astro.quaternion.copy(fly.q).multiply(tq.setFromEuler(te.set(0,0,fly.av.y*.45)));
+    /* 3인칭 추적 카메라: 스프링으로 뒤따라감 (가속하면 멀어지고 감속하면 다가옴) */
+    if(fly.tp){dCam.copy(CAMOFF).multiplyScalar(cf.scale).applyQuaternion(fly.q).add(fly.pos);c.position.lerp(dCam,1-Math.exp(-dt*4));
+      lookT.copy(LOOK).multiplyScalar(cf.scale).applyQuaternion(fly.q).add(fly.pos);c.quaternion.slerp(lookQ(c.position,lookT,tq2,upV),1-Math.exp(-dt*6))}
+    else{c.position.copy(fly.pos).addScaledVector(upV,.42*cf.scale);c.quaternion.copy(fly.q)}
+    if(!reduce&&fly.b>.05)c.quaternion.multiply(tq.setFromEuler(te.set((Math.random()-.5)*.004*fly.b,(Math.random()-.5)*.004*fly.b,0)));
+    frac=Math.min(1,fly.vel.length()/(cf.V*cf.boost));
+    c.fov=fly.fov0+fly.b*12+frac*4;c.updateProjectionMatrix();c.updateMatrixWorld();
+    /* 화면 속 이동을 실제 단위로 환산: 실제 속도 β는 광속에 점근할 뿐 넘지 않음 → 남는 차이는 시간 배속(타임랩스/슬로모션) */
+    const v=fly.vel.length();beta=Math.tanh(frac*1.8)*.999;const g=1/Math.sqrt(1-beta*beta);
+    spdEl.textContent=beta.toFixed(beta>.99?3:2);$('spdU').textContent='c';
+    gamEl.textContent=`LORENTZ γ ${g.toFixed(2)} · 비행사 시계 ${(1/g*100).toFixed(0)}% 속도`;
+    if(beta<.002){tlEl.textContent='정지 · W 또는 추진 버튼';crEl.textContent=''}
+    else{const real=v*cf.unitM/(beta*2.998e8);tlEl.textContent=`TEMPORAL RATE · 화면 1초 = 실제 ${fmtT(real)} ${real>1.5?'(타임랩스)':real<.67?'(슬로모션)':''}`;
+      crEl.textContent=cf.cross?`${cf.cross[0]}: 이 속도로 약 ${fmtT(cf.cross[1]/(beta*2.998e8))}`:''}
+    if(s.flyHazard&&s.flyHazard(fly.pos)){fly.dead=2.4;fly.vel.set(0,0,0);$('boT').innerHTML=s.flyDeath||'';boEl.classList.add('on')}}
+  poseAstro(s,dt,th);
+  { /* 먼지: 카메라 주변 상자 안을 감싸 돌며 속도 방향으로 늘어남 */
+    const Hs=(s.fpv?.7:3.2*cf.scale),cp=c.position,vv=s.fpv?fwd.clone().multiplyScalar(-(fly.mult-.3)*.9):fly.vel,k2=s.fpv?.25:.09;
+    if(!dInit){for(let i=0;i<DUST;i++)for(let a=0;a<3;a++)dW[i*3+a]=cp.getComponent(a)+(dSeed[i*3+a]*2-1)*Hs;dInit=true}
+    for(let i=0;i<DUST;i++){const o=i*3,o6=i*6;for(let a=0;a<3;a++){let w=dW[o+a];const cc=cp.getComponent(a);if(w-cc>Hs)w-=2*Hs;else if(cc-w>Hs)w+=2*Hs;dW[o+a]=w;
+        dPos[o6+a]=w;dPos[o6+3+a]=w-vv.getComponent(a)*k2-(a===1?Hs*.002:0)}}
+    dGeo.attributes.position.needsUpdate=true;dustMat.opacity=Math.min(.75,frac*1.1+fly.b*.3)}
+  spdBar.style.width=frac*100+'%';enBar.style.width=fly.energy*100+'%';
+  hInfo.textContent=s.flyInfo?s.flyInfo(fly.pos):'';
+  const W=warp.width,H=warp.height;wctx.clearRect(0,0,W,H);
+  if(!reduce&&frac>.12){const cx=W/2,cy=H/2,Rr=Math.hypot(W,H)/2,a0=(frac-.12)/.88;wctx.strokeStyle='#d4dcff';wctx.lineWidth=1;
+    for(const q of streaks){q.r+=dt*(.1+a0*1.6+fly.b*1.2)*q.w*(q.r+.06);if(q.r>1){q.r=.05+Math.random()*.15;q.a=Math.random()*6.2832}
+      const r0=q.r*Rr,len=Rr*q.r*(.02+a0*.15+fly.b*.2),ca=Math.cos(q.a),sa=Math.sin(q.a);
+      wctx.globalAlpha=Math.min(1,a0*.5*q.r*1.6);wctx.beginPath();wctx.moveTo(cx+ca*r0,cy+sa*r0);wctx.lineTo(cx+ca*(r0+len),cy+sa*(r0+len));wctx.stroke()}
+    wctx.globalAlpha=1}}
+$('pov').addEventListener('click',()=>{fly.tp=!fly.tp;setPov()});
+$('flyBtn').addEventListener('click',enterFlight);
+$('exit').addEventListener('click',exitFlight);
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;
+  if(e.code==='KeyF'){fly.on?exitFlight():enterFlight();return}
+  if(e.code==='KeyV'&&fly.on){fly.tp=!fly.tp;setPov();return}
+  if(!fly.on)return;if(e.key==='Escape'){exitFlight();return}
+  fly.keys[e.code]=true;if(/^(Space|Arrow)/.test(e.code))e.preventDefault()});
+addEventListener('keyup',e=>{fly.keys[e.code]=false});
+addEventListener('blur',()=>{fly.keys={}});
+document.querySelectorAll('#hBtns button').forEach(b=>{const k=b.dataset.k,on=v=>e=>{e.preventDefault();fly.keys[k]=v;b.classList.toggle('on',v)};
+  b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);on(true)(e)});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,on(false)))});
+canvas.addEventListener('pointerdown',e=>{if(!fly.on)return;canvas.setPointerCapture(e.pointerId);fly.stick={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY};
+  if(!stages[cur].fpv){stickEl.style.display='block';stickEl.style.left=e.clientX+'px';stickEl.style.top=e.clientY+'px';stickEl.firstChild.style.transform=''}});
+canvas.addEventListener('pointermove',e=>{const st=fly.stick;if(!fly.on||!st||e.pointerId!==st.id)return;st.x=e.clientX;st.y=e.clientY;
+  const dx=Math.max(-48,Math.min(48,st.x-st.x0)),dy=Math.max(-48,Math.min(48,st.y-st.y0));stickEl.firstChild.style.transform=`translate(${dx}px,${dy}px)`});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{if(fly.stick&&e.pointerId===fly.stick.id){fly.stick=null;stickEl.style.display='none'}}));
+const clock=new THREE.Clock();let fN=0,fT=0,auto=0;const fps=$('fps');
+function frame(){requestAnimationFrame(frame);started=true;const dt=Math.min(clock.getDelta(),.05);const s=stages[cur];if(fly.on)stepShip(s,dt);else{stepFly(s,dt);if(s.controls.enabled)s.controls.update()}s.update(dt);renderer.toneMappingExposure=s.exposure?s.exposure():1;applyLook(s);finals.forEach(f=>f.uniforms.uT.value+=dt);s.composer.render(dt);
+  if(pending){capture();doShow(pending);pending=null;trans.t=0}
+  else if(trans.t<1){trans.t=Math.min(1,trans.t+dt/1.15);ovU.uP.value=ease(trans.t);renderer.autoClear=false;renderer.render(ovScene,ovCam);renderer.autoClear=true}
+  annotate();if((fN&3)===0)audioTick();
+  fN++;fT+=dt;if(fT>.5){const f=fN/fT;fps.textContent=Math.round(f)+' fps · '+renderer.domElement.width+'×'+renderer.domElement.height;
+    if(f<28&&Q.quality!=='low'&&++auto>=6){Q.quality=Q.quality==='high'?'medium':'low';applyQuality();auto=0}else if(f>=28)auto=0;fN=0;fT=0}}
+/* ── Web Audio 앰비언트: 파일 없이 합성. D 드론 + 패드(속도에 따라 필터 열림) + 드문 벨 + 부스트 바람 ── */
+const AU={};
+function sndBtn(on){const b=$('snd');b.setAttribute('aria-pressed',on);b.textContent=on?'SOUND ON':'SOUND OFF'}
+function startAudio(){if(AU.C)return;try{const C=AU.C=new (window.AudioContext||window.webkitAudioContext)();
+  const M=AU.M=C.createGain();M.gain.value=0;M.connect(C.destination);M.gain.setTargetAtTime(.55,C.currentTime,1.5);
+  const dl=C.createDelay(1.5),fb=C.createGain(),dlf=C.createBiquadFilter();dl.delayTime.value=.43;fb.gain.value=.42;dlf.type='lowpass';dlf.frequency.value=1600;dl.connect(dlf);dlf.connect(fb);fb.connect(dl);dl.connect(M);
+  const o=(type,fq,dest,det=0)=>{const x=C.createOscillator();x.type=type;x.frequency.value=fq;x.detune.value=det;x.__d=det;x.connect(dest);x.start();return x};
+  const dG=C.createGain();dG.gain.value=.28;dG.connect(M);const dF=C.createBiquadFilter();dF.type='lowpass';dF.frequency.value=140;dF.connect(dG);
+  o('sawtooth',36.71,dF);o('sawtooth',36.71,dF,7);const sg=C.createGain();sg.gain.value=.5;sg.connect(dG);o('sine',36.71,sg);
+  const lfo=C.createOscillator();lfo.frequency.value=.22;AU.lg=C.createGain();AU.lg.gain.value=0;lfo.connect(AU.lg);AU.lg.connect(dG.gain);lfo.start();
+  AU.pF=C.createBiquadFilter();AU.pF.type='lowpass';AU.pF.frequency.value=400;AU.pF.Q.value=1.2;const pG=C.createGain();pG.gain.value=.045;AU.pF.connect(pG);pG.connect(M);pG.connect(dl);
+  AU.pad=[];for(const fq of[146.83,174.61,220,261.63])for(const d of[-6,6])AU.pad.push(o('sawtooth',fq,AU.pF,d));
+  const nb=C.createBuffer(1,C.sampleRate*2,C.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const ns=C.createBufferSource();ns.buffer=nb;ns.loop=true;AU.bp=C.createBiquadFilter();AU.bp.type='bandpass';AU.bp.frequency.value=500;AU.bp.Q.value=.8;AU.wG=C.createGain();AU.wG.gain.value=0;ns.connect(AU.bp);AU.bp.connect(AU.wG);AU.wG.connect(M);ns.start();
+  const bell=()=>{const t=C.currentTime,N=[587.3,659.3,880,987.8,1174.7,1318.5],g=C.createGain(),x=C.createOscillator();
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+3.5);g.connect(M);g.connect(dl);
+    x.type='sine';x.frequency.value=N[(Math.random()*N.length)|0];x.connect(g);x.start(t);x.stop(t+3.6);setTimeout(bell,3000+Math.random()*5000)};setTimeout(bell,2500);
+  AU.on=true;sndBtn(true)}catch(e){console.warn(e)}}
+function audioTick(){if(!AU.C||!AU.on)return;const t=AU.C.currentTime,st=stages[cur],cf=st.flyCfg||{};
+  const frac=!fly.on?0:st.fpv?Math.min(1,(fly.mult-1)/4):Math.min(1,fly.vel.length()/((cf.V||1)*(cf.boost||1))),b=fly.on?fly.b:0;
+  const wave=cur==='orbital'?'sine':'sawtooth';if(AU.wave!==wave){AU.pad.forEach(x=>x.type=wave);AU.wave=wave}
+  let det=0;if(cur==='wormhole'){const p=st.progress();det=p<.45?p/.45*200:p<.72?200+(p-.45)/.27*1000:-200*(1-(p-.72)/.28)}
+  AU.pad.forEach(x=>x.detune.setTargetAtTime(det+x.__d,t,.3));
+  AU.pF.frequency.setTargetAtTime(cur==='orbital'?900:380+frac*2600+b*1600,t,.25);
+  AU.lg.gain.setTargetAtTime(cur==='blackhole'?.18:.04,t,.5);
+  AU.wG.gain.setTargetAtTime(frac*.04+b*.16,t,.15);AU.bp.frequency.setTargetAtTime(350+frac*1400+b*900,t,.2)}
+$('snd').addEventListener('click',()=>{if(!AU.C){startAudio();return}AU.on=!AU.on;AU.M.gain.setTargetAtTime(AU.on?.55:0,AU.C.currentTime,.3);sndBtn(AU.on)});
+function closeGate(withSound){if(withSound)startAudio();$('load').classList.add('out');$('snd').style.display='block';setTimeout(()=>{$('load').style.display='none'},950)}
+$('enter').addEventListener('click',()=>closeGate(true));$('enterQ').addEventListener('click',()=>closeGate(false));
+addEventListener('keydown',e=>{if(e.key==='Enter'&&$('load').style.display!=='none'&&!$('load').classList.contains('out'))closeGate(true)});
+window.__stages=stages;
+/* 셰이더 미리 컴파일 → 탭 전환 첫 프레임 끊김 방지 */
+requestAnimationFrame(()=>{try{for(const n of names){const st=stages[n];renderer.compile(st.scene,st.camera);st.precompile&&st.precompile()}renderer.compile(astroScene,stages.galaxy.camera)}catch(e){}
+  $('ldS').textContent='READY · 4 CHAPTERS · 80,000 STELLAR BODIES';$('ldB').style.visibility='visible';$('enter').focus({preventScroll:true});frame()});
+}
+</script>
+</body>
+</html>
