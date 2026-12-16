@@ -3633,12 +3633,12 @@ function jetUpdate(dt, t){
   const hot = ST || JET.ab;
   for (const f of JET.fl){ if (f.isSprite) f.scale.setScalar((hot ? 7.5 : 4.5) + Math.random() * 2); else f.scale.set(1, 1, (hot ? 1.5 : .8) + Math.random() * .5); }
   const F = JET.FIRE, Sm = JET.SMK;
-  for (const nz of JET.nz){
+  if (!JET.pilot || !JET.mode || JET.mode === 'jet') for (const nz of JET.nz){
     jV2.copy(nz).applyMatrix4(g.matrixWorld);
     emit(F, jV2.x, jV2.y, jV2.z, -jV.x * 30 + RND() * 4, -jV.y * 30 + RND() * 4, -jV.z * 30 + RND() * 4, .14, 2.8, .6, 1, .75, .4, .9, .25, .05, 0, 0, .9);
     if (Math.random() < .6) emit(Sm, jV2.x, jV2.y, jV2.z, RND() * 2, RND() * 2, RND() * 2, 3.2, 1.2, 6, .95, .96, .98, .85, .87, .9, 0, .5, .28, true);
   }
-  if (ST || (JET.pilot && (Math.abs(JET.bank) > .6 || JET.fp > .3))) for (const s of [-1, 1]){ jV2.set(s * 8.8, -.1, -4.2).applyMatrix4(g.matrixWorld); emit(Sm, jV2.x, jV2.y, jV2.z, 0, 0, 0, .7, .6, 2.4, 1, 1, 1, .9, .92, .95, 0, 0, .4, true); }
+  if ((!JET.pilot || JET.mode === 'jet') && ST || (JET.pilot && JET.mode === 'jet' && (Math.abs(JET.bank) > .6 || JET.fp > .3))) for (const s of [-1, 1]){ jV2.set(s * 8.8, -.1, -4.2).applyMatrix4(g.matrixWorld); emit(Sm, jV2.x, jV2.y, jV2.z, 0, 0, 0, .7, .6, 2.4, 1, 1, 1, .9, .92, .95, 0, 0, .4, true); }
   // --- 일제 발사 ---
   if (ST){
     ST.t += dt;
@@ -3647,7 +3647,10 @@ function jetUpdate(dt, t){
       const L = ST.list[ST.n], s = ST.n % 2 ? 1 : -1;
       ms.m.position.set(s * (ST.n % 4 < 2 ? 4.2 : 6.4), -1.1, -1.2).applyMatrix4(g.matrixWorld);
       ms.v.copy(JET.vel); jV2.set(s, 0, 0).transformDirection(g.matrixWorld); ms.v.addScaledVector(jV2, 4); ms.v.y -= 7;
-      ms.dir.copy(JET.vel).normalize(); ms.st = 'drop'; ms.t = 0; ms.trail = 0; ms.tg = L.c; ms.tp.copy(L.c ? L.c[0] : L.p); if (L.c) ms.tp.y += L.c[1];
+      ms.dir.copy(JET.vel).normalize();
+      if (JET.pilot && JET.mode === 'robot'){ const R = JET.RB; R.g.updateMatrixWorld(true); ms.m.position.set(s * 3.7 + RND() * .8, 16.2, RND() * 1.2).applyMatrix4(R.g.matrixWorld); ms.v.set(Math.sin(R.h) * 12 + JET.vel.x, 42, Math.cos(R.h) * 12 + JET.vel.z); ms.dir.copy(ms.v).normalize();
+        for (let k = 0; k < 6; k++) emit(JET.SMK, ms.m.position.x, ms.m.position.y, ms.m.position.z, RND() * 8, RND() * 4, RND() * 8, 1.2, 2, 7, 1, 1, 1, .8, .8, .82, 0, 1.5, .6, true); }
+      ms.st = 'drop'; ms.t = 0; ms.trail = 0; ms.tg = L.c; ms.tp.copy(L.c ? L.c[0] : L.p); if (L.c) ms.tp.y += L.c[1];
       ms.m.visible = true; ms.fl.visible = ms.gl.visible = false;
       if (ST.n === 0) popText('폭스 투!', JET.pos.x, JET.pos.y + 6, JET.pos.z);
       ST.n++;
@@ -3698,13 +3701,24 @@ function jetUpdate(dt, t){
   const jb = $('jetBtn'), fb2 = $('flyJetBtn'); jb.style.display = TW || JET.pilot ? 'block' : 'none';
   fb2.style.display = JET.pilot || (!TW && !riding && !mount && !viewMode) ? 'block' : 'none'; fb2.textContent = JET.pilot ? '전투기 내리기 (J)' : '전투기 타기 (J)';
   $('supBtn').style.display = JET.pilot ? 'block' : 'none';
-  if (JET.pilot){ $('diveBtn').style.display = 'block'; const th = $('trainHud'); th.style.display = 'block'; $('trainBtn').style.display = 'none';
-    th.innerHTML = `전투기 비행 중 · ${Math.round(JET.fv * 3.6)}km/h${JET.fv > 300 ? ' (초음속)' : ''} · 고도 ${Math.round(JET.pos.y)}m<br><span style='font-size:13px;opacity:.85'>W/S 속도 · A/D 선회 · Space 상승 · Shift 하강 · B 애프터버너 · Q 초음속${JET.qT > 0 ? ' ' + JET.qT.toFixed(1) + '초' : ''} · M 미사일${JET.cd > 0 ? ' (' + Math.ceil(JET.cd) + '초)' : ''} · J 내리기</span>`; }
+  if (JET.pilot && JET.mode !== 'jet'){ $('diveBtn').style.display = 'none'; const th = $('trainHud'); th.style.display = 'block'; $('trainBtn').style.display = 'none'; const R = JET.RB;
+    th.innerHTML = JET.mode === 'robot' ? `로봇 모드 · ${Math.round(Math.abs(R.v) * 3.6)}km/h${R.burst > 0 ? ' (부스트 대시!)' : Math.abs(R.v) > 60 ? ' (초고속 질주)' : ''}<br><span style='font-size:13px;opacity:.85'>W 전진 · S 후진 · A/D 회전 · Shift·B 초고속 질주 · Q 부스트 대시 · M 어깨 미사일${JET.cd > 0 ? ' (' + Math.ceil(JET.cd) + '초)' : ''} · Space 전투기 변신 · J 내리기</span>` : '변신 중…'; }
+  else if (JET.pilot){ $('diveBtn').style.display = 'block'; const th = $('trainHud'); th.style.display = 'block'; $('trainBtn').style.display = 'none';
+    th.innerHTML = `전투기 ${JET.fv < 3 ? '호버링' : '비행'} 중 · ${Math.round(JET.fv * 3.6)}km/h${JET.fv > 300 ? ' (초음속)' : ''} · 고도 ${Math.round(JET.pos.y)}m<br><span style='font-size:13px;opacity:.85'>W 누르는 동안 전진 · S 급제동 · A/D 선회 · Space 상승 · Shift 하강(땅에 내리면 로봇 변신) · B 애프터버너 · Q 초음속${JET.qT > 0 ? ' ' + JET.qT.toFixed(1) + '초' : ''} · M 미사일${JET.cd > 0 ? ' (' + Math.ceil(JET.cd) + '초)' : ''} · J 내리기</span>`; }
   if (TW || JET.pilot){ jb.textContent = JET.strike ? '미사일 발사 중!' : JET.cd > 0 ? `미사일 재장전 ${Math.ceil(JET.cd)}초` : '미사일 폭격 (M)'; if (!JET.told){ JET.told = true; setTimeout(() => toast('전투기가 열차를 호위 비행 중 · M 키나 미사일 폭격 버튼으로 유도 미사일 12발 일제 발사'), 4000); } }
 }
 // ===================== 전투기 조종 =====================
 function jetSupersonic(){
   if (!JET.pilot) return;
+  if (JET.mode === 'robot'){
+    const R = JET.RB; if (R.burst > 0) return;
+    if ((JET.qCd || 0) > performance.now()){ toast(`부스터 냉각 중 · ${Math.ceil((JET.qCd - performance.now()) / 1000)}초`); return; }
+    R.burst = 3; JET.qCd = performance.now() + 7000; JET.shake = Math.max(JET.shake, 1.3);
+    popText('초고속 질주!!', R.x, R.y + 22, R.z); robotRing(R.x, R.y, R.z, 70, 72); skyBoom(jV2.set(R.x, R.y + 8, R.z), 40, 0xffffff, .3);
+    const fl = $('flash'); fl.style.background = '#ffffff'; fl.style.opacity = .35; setTimeout(() => { fl.style.opacity = 0; }, 110); setTimeout(() => { fl.style.background = '#d9534f'; }, 600);
+    return;
+  }
+  if (JET.mode && JET.mode !== 'jet') return;
   if ((JET.qT || 0) > 0) return;
   if ((JET.qCd || 0) > performance.now()){ toast(`초음속 엔진 냉각 중 · ${Math.ceil((JET.qCd - performance.now()) / 1000)}초`); return; }
   JET.qT = 5; JET.qCd = performance.now() + 9000; JET.sonic = false; JET.fp *= .3;
@@ -3718,6 +3732,7 @@ function jetSupersonic(){
 function jetToggle(){
   const p = me.g.position;
   if (JET.pilot){
+    if (JET.mode && JET.mode !== 'jet'){ const R = JET.RB; R.g.visible = false; JET.g.visible = true; JET.g.scale.setScalar(1.1); JET.mode = 'jet'; JET.pos.set(R.x, R.y + 12, R.z); JET.vel.set(Math.sin(R.h) * 60, 12, Math.cos(R.h) * 60); JET.g.position.copy(JET.pos); }
     JET.pilot = false; JET.away = 6; me.g.visible = !viewMode;
     p.set(JET.pos.x, JET.pos.y - 5, JET.pos.z); vy = 0; onGround = false; velH.set(JET.vel.x * .2, 0, JET.vel.z * .2);
     dist = JET.oldDist || 9; pitch = .3; JET.sonic = false;
@@ -3726,37 +3741,43 @@ function jetToggle(){
     return true;
   }
   if (TW || riding || mount || viewMode){ toast('열차나 학에서 내린 뒤 J로 전투기를 탈 수 있어요'); return false; }
-  JET.pilot = true; JET.away = 0;
-  JET.fh = yaw + Math.PI; JET.fp = .3; JET.fv = 120; JET.bank = 0;
+  JET.pilot = true; JET.away = 0; JET.mode = 'jet'; JET.noLand = 0;
+  JET.fh = yaw + Math.PI; JET.fp = 0; JET.fv = 0; JET.vz = 0; JET.bank = 0;
   const gy = Math.max(0, groundAt(p.x, p.z, p.y));
   JET.pos.set(p.x, Math.max(p.y, gy) + 30, p.z); JET.prev.copy(JET.pos);
   JET.oldDist = dist; dist = 36; pitch = .2;
   me.g.visible = false; hook = null; vy = 0; velH.set(0, 0, 0);
   skyBoom(JET.pos, 34, 0xffd27a, .4);
-  toast('전투기 탑승! W/S 속도 · A/D 선회 · Space 상승 · Shift 하강 · B 애프터버너 · M 미사일 · J 내리기');
+  toast('전투기 탑승! 땅까지 내려가면 로봇으로 변신 · 제자리 호버링 중 · W 누르는 동안 전진, 떼면 정지 · S 급제동 · A/D 선회 · Space 상승 · Shift 하강 · B 애프터버너 · M 미사일 · J 내리기');
   return true;
 }
 function jetFly(dt, t){
-  if (!JET.pilot || !JET.g) return;
+  if (!JET.pilot || !JET.g || (JET.mode && JET.mode !== 'jet')) return;
   const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jv.y;
   const tr = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + jv.x;
   const ab = keys.KeyB || boostBtn;
   JET.qT = Math.max(0, (JET.qT || 0) - dt);
   const sup = JET.qT > 0; JET.ab = !!ab || sup;
-  JET.fv += (Math.max(45, sup ? 460 : ab ? 340 : 130 + fw * 90) - JET.fv) * Math.min(1, dt * (sup ? 3.2 : ab ? 1.1 : .8));
+  // 누를 때만 전진: W(조이스틱 위) 가속 · 손 떼면 감속해서 제자리 호버링 · S 급제동
+  const thr = Math.max(0, fw), want = sup ? 460 : ab ? 340 : thr > .05 ? 90 + 140 * Math.min(1, thr) : 0;
+  JET.fv += (want - JET.fv) * Math.min(1, dt * (sup ? 3.2 : want > JET.fv ? (ab ? 1.1 : .9) : fw < -.05 ? 2.6 : 1.0));
+  if (JET.fv < .5 && want === 0) JET.fv = 0;
   if (sup && JET.fv > 280){ // 베이퍼 콘
     for (let k = 0; k < 10; k++){ const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 5; jV2.set(Math.cos(a) * r, Math.sin(a) * r, -2 - Math.random() * 6).applyMatrix4(JET.g.matrixWorld);
       emit(JET.SMK, jV2.x, jV2.y, jV2.z, JET.vel.x * .85, JET.vel.y * .85, JET.vel.z * .85, .35, 2.5, 5, 1, 1, 1, .92, .95, 1, 0, 0, .45, true); }
   }
-  let pt = 0; if (keys.Space || flyBtn) pt = .55; if (keys.ShiftLeft || keys.ShiftRight || diveBtn) pt = -.6;
+  const upK = keys.Space || flyBtn, dnK = keys.ShiftLeft || keys.ShiftRight || diveBtn, mv = Math.min(1, JET.fv / 120);
+  let pt = 0; if (upK) pt = .55 * mv; if (dnK) pt = -.6 * mv;
+  JET.vz = (JET.vz || 0) + ((upK ? 30 : dnK ? -30 : 0) * (1 - mv) - (JET.vz || 0)) * Math.min(1, dt * 3);
   JET.fp += (pt - JET.fp) * Math.min(1, dt * 2.2);
   JET.bank += (Math.max(-1, Math.min(1, tr)) * 1.15 - JET.bank) * Math.min(1, dt * 3.5);
   JET.fh -= JET.bank * .8 * dt;
-  const hs = Math.cos(JET.fp) * JET.fv, vy2 = Math.sin(JET.fp) * JET.fv;
+  const hs = Math.cos(JET.fp) * JET.fv, vy2 = Math.sin(JET.fp) * JET.fv + JET.vz + (JET.fv < 30 ? Math.sin(t * 1.6) * .6 : 0);
   JET.prev.copy(JET.pos);
   JET.pos.x += Math.sin(JET.fh) * hs * dt; JET.pos.z += Math.cos(JET.fh) * hs * dt; JET.pos.y += vy2 * dt;
   const gy = Math.max(0, groundAt(JET.pos.x, JET.pos.z, JET.pos.y));
-  if (JET.pos.y < gy + 8){ JET.pos.y = gy + 8; JET.fp = Math.max(JET.fp, .2); if (!JET.lowT || t - JET.lowT > 3){ JET.lowT = t; toast('풀 업! 고도가 너무 낮아요'); } }
+  if (JET.pos.y < gy + 8){ JET.pos.y = gy + 8; if (JET.fv > 80) JET.fp = Math.max(JET.fp, .2); JET.vz = Math.max(0, JET.vz || 0); if (JET.fv > 80 && (!JET.lowT || t - JET.lowT > 3)) if (!JET.lowT || t - JET.lowT > 3){ JET.lowT = t; toast('풀 업! 고도가 너무 낮아요'); } }
+  if (JET.pos.y <= gy + 8.6 && JET.fv < 35 && !upK && t > (JET.noLand || 0)){ robotTF('robot'); return; }
   if (JET.pos.y > 1200){ JET.pos.y = 1200; JET.fp = Math.min(JET.fp, 0); }
   const dc = Math.hypot(JET.pos.x, JET.pos.z); if (dc > WR - 80){ JET.pos.x *= (WR - 80) / dc; JET.pos.z *= (WR - 80) / dc; JET.fh = Math.atan2(-JET.pos.x, -JET.pos.z); toast('맵 끝이에요 · 기수를 돌립니다'); }
   JET.vel.set(Math.sin(JET.fh) * hs, vy2, Math.cos(JET.fh) * hs);
@@ -3769,6 +3790,114 @@ function jetFly(dt, t){
     for (let k = 0; k < 56; k++){ const a = k / 56 * Math.PI * 2; jV2.set(Math.cos(a) * 7, Math.sin(a) * 7, -3).applyMatrix4(g.matrixWorld); jV3.set(Math.cos(a), Math.sin(a), 0).transformDirection(g.matrixWorld).multiplyScalar(26);
       emit(JET.SMK, jV2.x, jV2.y, jV2.z, jV3.x + JET.vel.x * .3, jV3.y + JET.vel.y * .3, jV3.z + JET.vel.z * .3, 1.3, 3, 10, 1, 1, 1, .9, .93, .97, 0, 1.4, .6, true); }
   } else if (JET.fv < 260) JET.sonic = false;
+}
+// ===================== 착지 변신 로봇 (오리지널 디자인) =====================
+{
+  const R = JET.RB = {g:new S.Group(), body:new S.Group(), x:0, y:0, z:0, h:0, v:0, k:0, ph:0, burst:0, leg:[], arm:[], fl:[], th:[], upPrev:false, stepS:0};
+  const arm = M(0x5d6670, {metalness:.6, roughness:.35}), dk = M(0x23272c, {metalness:.5, roughness:.5}), blu = M(0x2f6fd8, {metalness:.4, roughness:.4}), glass = M(0x1b2c44, {metalness:.9, roughness:.08});
+  const glow = new S.MeshBasicMaterial({color:0x6ff2ff}), org = new S.MeshBasicMaterial({color:0xff9a3a});
+  const bx = (w, h, d, m, x, y, z, par) => { const o = new S.Mesh(new S.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; (par || R.body).add(o); return o; };
+  const piv = (x, y, z, par) => { const o = new S.Group(); o.position.set(x, y, z); (par || R.body).add(o); return o; };
+  for (const s of [-1, 1]){
+    const hip = piv(s * 1.4, 8, 0); bx(1.7, 3.6, 1.9, arm, 0, -1.8, 0, hip); bx(1.95, .8, 2.1, blu, 0, -.5, 0, hip);
+    const knee = piv(0, -3.6, 0, hip); bx(1.9, 3.6, 2.3, arm, 0, -1.8, .1, knee); bx(1.6, 1.2, .6, blu, 0, -.4, 1.25, knee);
+    bx(2.1, .8, 3.6, dk, 0, -4.0, .5, knee); bx(.3, 2.6, 1.8, arm, s * 1.05, -1.8, -.9, knee); bx(.2, .5, .1, glow, 0, -1.2, 1.27, knee);
+    R.leg.push({hip, knee});
+  }
+  bx(4, 1.6, 2.6, dk, 0, 8.4, 0); bx(3.2, 1.8, 2.2, arm, 0, 9.9, 0);
+  bx(5.4, 4.2, 3.2, arm, 0, 12.6, 0); for (const s of [-1, 1]) bx(2.3, 1.8, .4, blu, s * 1.4, 13.1, 1.7);
+  { const c = new S.Mesh(new S.SphereGeometry(1, 16, 10), glass); c.position.set(0, 12.1, 1.7); c.scale.set(.95, .75, .55); R.body.add(c); }
+  bx(1.1, .5, .3, org, 0, 10.9, 1.62);
+  bx(1, .6, 1, dk, 0, 14.95, 0); const head = bx(1.7, 1.7, 1.9, arm, 0, 16.05, 0);
+  bx(1.4, .32, .1, glow, 0, .1, .98, head); bx(.25, 1.0, 1.4, blu, 0, 1.05, -.1, head); for (const s of [-1, 1]) bx(.14, .9, .14, arm, s * .8, .9, 0, head);
+  for (const s of [-1, 1]){
+    const pod = bx(2, 1.8, 2.8, arm, s * 3.7, 14.7, 0); bx(2.2, .45, 3, blu, 0, -1.1, 0, pod);
+    for (const a of [-.45, .45]) for (const b of [-.65, .65]) bx(.55, .06, .55, dk, a, .93, b, pod);
+    const sh = piv(s * 3.4, 13.2, 0); bx(1.3, 3.2, 1.4, dk, 0, -1.6, 0, sh);
+    const el = piv(0, -3.2, 0, sh); bx(1.5, 3.2, 1.7, arm, 0, -1.6, .1, el); bx(1.4, 1.3, 1.4, dk, 0, -3.7, .1, el); bx(.5, .5, 2.4, dk, s * .65, -2.0, .8, el);
+    R.arm.push({sh, el});
+    const w = bx(.25, 6, 2.8, arm, s * 2.3, 14.6, -2.0); w.rotation.z = -s * .5; bx(.3, .5, .3, s < 0 ? new S.MeshBasicMaterial({color:0x2aff5a}) : new S.MeshBasicMaterial({color:0xff2a2a}), 0, 3.05, 0, w);
+    const tg = new S.CylinderGeometry(.55, .7, 1.4, 12); const tr = new S.Mesh(tg, dk); tr.position.set(s * 1.2, 11.0, -1.9); tr.rotation.x = .5; R.body.add(tr);
+    const fg = new S.ConeGeometry(.5, 4, 10); fg.rotateX(Math.PI); fg.translate(0, -2.7, 0); const fl = new S.Mesh(fg, new S.MeshBasicMaterial({color:0xff9a40, transparent:true, opacity:.85, blending:S.AdditiveBlending, depthWrite:false})); tr.add(fl);
+    const fs = new S.Sprite(new S.SpriteMaterial({map:glowTex, color:0xffa040, blending:S.AdditiveBlending, depthWrite:false, transparent:true})); fs.position.y = -1.2; fs.scale.set(5, 5, 1); tr.add(fs);
+    R.fl.push(fl, fs); R.th.push(tr);
+  }
+  R.g.add(R.body); R.g.visible = false; scene.add(R.g);
+  for (const c of R.body.children){ const u = c.userData, p0 = c.position; u.p0 = p0.clone(); u.q0 = c.quaternion.clone(); u.ps = new S.Vector3(p0.x * .45, 3.5 + p0.z * .3 + Math.random() * .6, (p0.y - 9) * 1.25); u.qs = new S.Quaternion().setFromEuler(new S.Euler(Math.PI / 2 + RND() * 1.4, RND() * 1.4, RND() * 2)); u.d = .45 * Math.min(1, p0.y / 17); }
+}
+function robotReset(){ const R = JET.RB; for (const l of R.leg){ l.hip.rotation.set(0, 0, 0); l.knee.rotation.set(0, 0, 0); } for (const a of R.arm){ a.sh.rotation.set(0, 0, 0); a.el.rotation.set(0, 0, 0); } R.body.rotation.set(0, 0, 0); R.body.position.set(0, 0, 0); for (const f of R.fl) f.visible = false; }
+function robotPose(e){ for (const c of JET.RB.body.children){ const u = c.userData, k = Math.min(1, Math.max(0, (e - u.d) / .55)), s = k * k * (3 - 2 * k); c.position.lerpVectors(u.ps, u.p0, s); c.quaternion.copy(u.qs).slerp(u.q0, s); } }
+function robotRing(x, y, z, sp, n){ for (let k = 0; k < n; k++){ const a = k / n * Math.PI * 2; emit(JET.SMK, x, y + 1, z, Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp, 1.4 + Math.random() * .6, 5, 16, .85, .8, .72, .7, .66, .6, 0, 1.5, .6, true); } }
+function robotTF(to){
+  const R = JET.RB;
+  if (to === 'robot'){
+    JET.mode = 'tf'; R.x = JET.pos.x; R.z = JET.pos.z; R.h = JET.fh; R.v = 0; R.burst = 0; R.y = Math.max(0, groundAt(R.x, R.z, JET.pos.y)); R.k = 0;
+    robotReset(); robotPose(0); R.g.visible = true; R.upPrev = true; dist = Math.max(dist, 40);
+    popText('변신!', R.x, R.y + 14, R.z); toast('착지! 로봇으로 변신 중…'); robotRing(R.x, R.y, R.z, 40, 48);
+  } else {
+    JET.mode = 'tj'; robotReset(); R.k = 1; popText('변신!', R.x, R.y + 20, R.z); toast('전투기로 변신해 이륙합니다!');
+  }
+  JET.shake = Math.max(JET.shake, .7); skyBoom(jV2.set(R.x, R.y + 7, R.z), 28, 0x9fe8ff, .35);
+}
+function robotFly(dt, t){
+  const R = JET.RB; if (!JET.pilot || !R || !JET.mode || JET.mode === 'jet') return;
+  const p = me.g.position;
+  if (JET.mode === 'tf' || JET.mode === 'tj'){
+    R.k += (JET.mode === 'tf' ? 1 : -1) * dt / 1.5; const e = Math.min(1, Math.max(0, R.k));
+    robotPose(e); R.g.position.set(R.x, R.y, R.z); R.g.rotation.set(0, R.h, 0); R.g.updateMatrixWorld(true);
+    JET.g.visible = e < .25;
+    if (JET.g.visible){ JET.g.position.set(R.x, R.y + 4 + e * 10, R.z); JET.g.rotation.set(0, R.h, 0); JET.g.scale.setScalar(1.1 * Math.max(.05, 1 - e / .25)); JET.g.updateMatrixWorld(true); }
+    const ch = R.body.children;
+    for (let k = 0; k < 6; k++){ ch[Math.floor(Math.random() * ch.length)].getWorldPosition(jV2); emit(JET.FIRE, jV2.x, jV2.y, jV2.z, RND() * 30, RND() * 30 + 8, RND() * 30, .35, 1.3, .3, 1, .95, .7, 1, .45, .1, 30, .4, 1); }
+    if (Math.random() < dt * 8) skyBoom(jV2, 6, 0x9fe8ff, .15);
+    p.set(R.x, R.y + 9, R.z); me.g.rotation.y = R.h; onGround = true; vy = 0;
+    JET.pos.set(R.x, R.y + 10, R.z); JET.vel.set(0, 0, 0); JET.fh = R.h;
+    if (JET.mode === 'tf' && R.k >= 1){ R.k = 1; robotPose(1); JET.mode = 'robot'; JET.g.visible = false; JET.g.scale.setScalar(1.1); popText('로봇 모드!', R.x, R.y + 21, R.z); JET.shake = Math.max(JET.shake, 1); robotRing(R.x, R.y, R.z, 55, 56);
+      toast('로봇 모드! W 전진 · Shift/B 초고속 질주 · Q 부스트 대시 · M 어깨 미사일 · Space 전투기로 변신'); }
+    if (JET.mode === 'tj' && R.k <= 0){ R.k = 0; JET.mode = 'jet'; R.g.visible = false; JET.g.visible = true; JET.g.scale.setScalar(1.1);
+      JET.pos.set(R.x, R.y + 10, R.z); JET.prev.copy(JET.pos); JET.fh = R.h; JET.fv = 0; JET.fp = 0; JET.vz = 26; JET.bank = 0; JET.noLand = t + 2.5; dist = 36;
+      popText('전투기 모드!', R.x, R.y + 16, R.z); robotRing(R.x, R.y, R.z, 60, 56); }
+    return;
+  }
+  // --- 로봇 조종 ---
+  const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jv.y;
+  const tr = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + jv.x;
+  const dash = keys.ShiftLeft || keys.ShiftRight || keys.KeyB || boostBtn;
+  R.burst = Math.max(0, R.burst - dt);
+  const want = R.burst > 0 ? 240 : fw > .05 ? (dash ? 150 : 32) * Math.min(1, fw) : fw < -.05 ? -14 : 0;
+  R.v += (want - R.v) * Math.min(1, dt * (R.burst > 0 ? 4 : want === 0 ? 4 : dash ? 1.6 : 3));
+  R.h -= Math.max(-1, Math.min(1, tr)) * (2.0 - Math.min(1, Math.abs(R.v) / 150) * 1.3) * dt;
+  R.x += Math.sin(R.h) * R.v * dt; R.z += Math.cos(R.h) * R.v * dt;
+  const dc = Math.hypot(R.x, R.z); if (dc > WR - 60){ R.x *= (WR - 60) / dc; R.z *= (WR - 60) / dc; }
+  const gy = Math.max(0, groundAt(R.x, R.z, R.y + 6)); R.y += (gy - R.y) * Math.min(1, dt * 10);
+  R.g.position.set(R.x, R.y, R.z); R.g.rotation.set(0, R.h, 0);
+  const sp = Math.abs(R.v), run = sp > 60, amp = sp > .5 ? Math.min(1.05, sp / 30 * .55 + (run ? .35 : 0)) : 0;
+  R.ph += dt * (run ? 2.4 + sp * .045 : 1.5 + sp * .14) * (R.v < 0 ? -1 : 1);
+  for (let i = 0; i < 2; i++){
+    const sg = i ? -1 : 1, sn = Math.sin(R.ph) * sg, cs = Math.cos(R.ph) * sg;
+    R.leg[i].hip.rotation.x = -sn * amp; R.leg[i].knee.rotation.x = Math.max(0, cs) * amp * 1.4;
+    R.arm[i].sh.rotation.x += ((run ? .95 : sn * amp * .7) - R.arm[i].sh.rotation.x) * Math.min(1, dt * 8);
+    R.arm[i].el.rotation.x += ((run ? -.7 : -.3 * amp) - R.arm[i].el.rotation.x) * Math.min(1, dt * 8);
+  }
+  R.body.rotation.x += ((run ? Math.min(.5, sp / 150 * .45) : 0) - R.body.rotation.x) * Math.min(1, dt * 5);
+  R.body.position.y = Math.abs(Math.sin(R.ph)) * .5 * Math.min(1, amp);
+  R.g.updateMatrixWorld(true);
+  // 발자국 먼지 · 쿵쿵
+  const stS = Math.sign(Math.sin(R.ph)); if (stS !== R.stepS && sp > 3){ R.stepS = stS; const sd = stS > 0 ? 1 : -1;
+    jV2.set(R.x + Math.cos(R.h) * 1.4 * sd, R.y + .5, R.z - Math.sin(R.h) * 1.4 * sd);
+    for (let k = 0; k < (run ? 14 : 6); k++) emit(JET.SMK, jV2.x, jV2.y, jV2.z, RND() * 14, 2 + Math.random() * 4, RND() * 14, 1.2 + Math.random(), 3, 10, .85, .8, .72, .72, .68, .62, 0, 1.6, .55, true);
+    if (camera.position.distanceTo(jV2) < 120) JET.shake = Math.max(JET.shake, run ? .35 : .18); }
+  // 등 추진기
+  for (const f of R.fl){ f.visible = run || R.burst > 0; if (f.isSprite) f.scale.setScalar(5 + Math.random() * 3); else f.scale.set(1, (1 + Math.random() * .6) * (R.burst > 0 ? 1.8 : 1), 1); }
+  if (run) for (const th of R.th){ th.getWorldPosition(jV2); jV3.set(-Math.sin(R.h), -.6, -Math.cos(R.h)); emit(JET.FIRE, jV2.x, jV2.y, jV2.z, jV3.x * 40 + RND() * 6, jV3.y * 40, jV3.z * 40 + RND() * 6, .18, 3, .6, 1, .8, .45, .9, .25, .05, 0, 0, .9);
+    if (Math.random() < .5) emit(JET.SMK, jV2.x, jV2.y, jV2.z, jV3.x * 10, 2, jV3.z * 10, 1.6, 2, 9, .9, .9, .92, .7, .7, .72, -.5, 1, .35, true); }
+  // 질주 중 짓밟기
+  if (sp > 50) for (const c of enemyTargets2(ETG3)){ if (c[3] !== 'beast') continue; if (Math.hypot(c[0].x - R.x, c[0].z - R.z) < 12){ specialKill(c); popText('짓밟기!', c[0].x, c[0].y + 6, c[0].z); } }
+  // Space / 날기 버튼 → 전투기로 변신
+  const up = keys.Space || flyBtn; if (up && !R.upPrev) robotTF('jet'); R.upPrev = up;
+  p.set(R.x, R.y + 9, R.z); me.g.rotation.y = R.h; onGround = true; vy = 0;
+  JET.pos.set(R.x, R.y + 10, R.z); JET.fh = R.h; JET.vel.set(Math.sin(R.h) * R.v, 0, Math.cos(R.h) * R.v);
+  if (!drag && sp > 2){ let dy = (R.h + Math.PI) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * Math.min(1, dt * 2); }
 }
 function gunCam(){
   const G = TW.L.cars[TW.c].userData.gun, p = me.g.position; G.pivot.updateMatrixWorld(true);
@@ -4740,7 +4869,7 @@ function loop(){
 
   // 이동
   let mx = 0, mz = 0;
-  for (const Ln of lines) Ln.update(dt); updateSmoke(dt); updateCranes(t, dt, p); jetFly(dt, t); snowLOD(t, dt);
+  for (const Ln of lines) Ln.update(dt); updateSmoke(dt); updateCranes(t, dt, p); jetFly(dt, t); robotFly(dt, t); snowLOD(t, dt);
   if (vill.westAnim) for (const f of vill.westAnim) f(dt, t);
   if (!viewMode && !riding && !mount && !JET.pilot){
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jv.y;
@@ -4963,7 +5092,7 @@ function loop(){
   const bOn = boosting && !viewMode;
   flames.forEach((f, i) => { f.visible = bOn; if (bOn){ const k = .85 + Math.sin(t * 60 + i * 2) * .15 + Math.random() * .15; f.scale.set(k, k, k * (1.2 + Math.random() * .5)); } });
   const tFast = riding && riding.v > 50 && !(TW && !TW.roof);
-  const fov = JET.pilot && JET.qT > 0 ? 92 : JET.pilot && JET.ab ? 74 : bOn ? 84 : TW && TW.gun ? 72 : tFast ? 70 : 55; if (Math.abs(camera.fov - fov) > .1){ camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+  const fov = JET.pilot && (JET.qT > 0 || (JET.mode === 'robot' && JET.RB.burst > 0)) ? 92 : JET.pilot && (JET.ab || (JET.mode === 'robot' && Math.abs(JET.RB.v) > 60)) ? 76 : bOn ? 84 : TW && TW.gun ? 72 : tFast ? 70 : 55; if (Math.abs(camera.fov - fov) > .1){ camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
   $('speed').classList.toggle('on', bOn || tFast); bb.classList.toggle('on', bOn);
   if (bOn){
     for (let k = 0; k < 2; k++){
